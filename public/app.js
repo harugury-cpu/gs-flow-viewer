@@ -18,8 +18,10 @@ const elements = {
   diagramNavList: document.querySelector('#diagramNavList'),
   diagramPanel: document.querySelector('#diagramPanel'),
   diagramPath: document.querySelector('#diagramPath'),
+  diagramStage: document.querySelector('#diagramStage'),
   diagramStatus: document.querySelector('#diagramStatus'),
   diagramTitle: document.querySelector('#diagramTitle'),
+  flowTrace: document.querySelector('#flowTrace'),
   legendList: document.querySelector('#legendList'),
   legendTitle: document.querySelector('#legendTitle'),
   navClearFilter: document.querySelector('#navClearFilter'),
@@ -31,6 +33,8 @@ const elements = {
   relatedFiltersSection: document.querySelector('#relatedFiltersSection'),
   relatedTitle: document.querySelector('#relatedTitle'),
   sidebar: document.querySelector('.sidebar'),
+  stepExplain: document.querySelector('#stepExplain'),
+  stepsNotice: document.querySelector('#stepsNotice'),
   titleBlockFile: document.querySelector('#titleBlockFile'),
   titleBlockNodes: document.querySelector('#titleBlockNodes'),
   titleBlockFilter: document.querySelector('#titleBlockFilter'),
@@ -53,6 +57,13 @@ const UI = {
   legendTitle: '분류 색 범례',
   featuredBadge: '주요 진입점',
   featuredAnnotation: '주요 실행 진입점',
+  // 단계 설명 기둥. 설정 파일에 키가 없으면(예: 예전 viewer.config.local.js) 이 기본 문구를 쓴다.
+  stepWhatTitle: '여기서 일어나는 일',
+  stepRecordsTitle: '기록에 남는 말',
+  stepCodeTitle: '담당 코드',
+  stepMissing: '이 단계에는 적어 둔 설명이 없습니다.',
+  stepsHint: '노드나 다음 단계 버튼을 누르면 그 단계의 설명이 따라옵니다',
+  stepsNoticeTitle: '단계 설명 블록에 문제가 있습니다',
   ...viewerConfig.ui,
 };
 const filtersConfig = viewerConfig.filters || {};
@@ -744,6 +755,8 @@ async function renderDiagram(diagram) {
   elements.diagramError.hidden = true;
   const trace = document.querySelector('#flowTrace');
   if (trace) trace.hidden = true;
+  resetStepExplain();
+  renderStepsNotice(diagram);
   elements.diagramStatus.textContent = '렌더링 중';
   setTitleBlock({ status: 'RENDERING' });
 
@@ -784,7 +797,8 @@ async function renderDiagram(diagram) {
     if (EDGES_CONFIG.animate !== false) {
       addFlowAnimation(diagram, annotatedCode);
     }
-    bindFlowTrace(diagram, isOverview);
+    // 설명 기둥은 여기서 자리를 잡으므로, 아래 첫 단계 위치 맞춤은 기둥을 뺀 캔버스 폭 기준이 된다.
+    const traceInfo = bindFlowTrace(diagram, isOverview);
     const viewport = document.querySelector('#diagramViewport');
     if (viewport) {
       viewport.scrollLeft = 0;
@@ -811,6 +825,14 @@ async function renderDiagram(diagram) {
       const groupCount = elements.diagramMount.querySelectorAll('g.cluster').length;
       elements.diagramHint.textContent = `서비스별 묶음 ${groupCount}개 · 다음 단계 버튼으로 연결을 따라가세요`;
     }
+    if (traceInfo && traceInfo.described > 0) {
+      // 노드를 누르기 전에도 설명이 있는 흐름이고 얼마나 적혀 있는지 알 수 있게 한다.
+      // "15개 중 15개"는 현재 위치로 읽히기 쉬워, 설명이 붙은 범위를 말로 쓴다.
+      const coverage = traceInfo.described === traceInfo.total
+        ? `모든 단계(${traceInfo.total}개)에 설명 있음`
+        : `설명 있는 단계 ${traceInfo.described}개(전체 ${traceInfo.total}개)`;
+      elements.diagramHint.textContent = `${coverage} · ${UI.stepsHint}`;
+    }
 
     const filterItem = primaryFilter(diagram);
     const nodeCount = elements.diagramMount.querySelectorAll('.node').length;
@@ -827,13 +849,97 @@ async function renderDiagram(diagram) {
   }
 }
 
-/** 실제 렌더된 간선의 끝점과 분기 이름으로 화면 밖의 다음 단계까지 이동한다. */
+/* ——— 단계 설명 기둥 ———
+ * 원본 Markdown의 steps 블록(server.js가 diagram.steps로 실어 줌)을 읽어 보여 주기만 한다.
+ * 글은 다이어그램을 만들 때 작성자(AI 포함)가 써 둔 것이고, 뷰어는 내용을 만들거나 고치지 않는다.
+ */
+function plainLabelLines(label) {
+  return String(label || '').split(/<br\s*\/?>/i)
+    .map((line) => line.replace(/<[^>]+>/g, '').replace(/#quot;/g, '"').trim())
+    .filter(Boolean);
+}
+
+function resetStepExplain() {
+  elements.diagramStage?.classList.remove('has-steps');
+  if (elements.stepExplain) {
+    elements.stepExplain.hidden = true;
+    elements.stepExplain.replaceChildren();
+  }
+}
+
+function createTextElement(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** 원본 steps 블록의 문제를 그 흐름 화면에 그대로 보여 준다. 그림과 다른 단계 설명은 계속 쓴다. */
+function renderStepsNotice(diagram) {
+  const notice = elements.stepsNotice;
+  if (!notice) return;
+  const problems = Array.isArray(diagram?.stepsErrors) ? diagram.stepsErrors : [];
+  notice.hidden = problems.length === 0;
+  if (problems.length === 0) {
+    notice.replaceChildren();
+    return;
+  }
+  const list = createTextElement('ul', 'steps-notice__list');
+  problems.forEach((problem) => list.append(createTextElement('li', '', problem)));
+  notice.replaceChildren(
+    createTextElement('strong', 'steps-notice__title', `${UI.stepsNoticeTitle} (${problems.length}건)`),
+    list,
+  );
+}
+
+function renderStepExplain(step, title) {
+  const panel = elements.stepExplain;
+  if (!panel) return;
+  const parts = [createTextElement('h3', 'step-explain__title', title)];
+  if (!step) {
+    parts.push(createTextElement('p', 'step-explain__missing', UI.stepMissing));
+    panel.replaceChildren(...parts);
+    return;
+  }
+  parts.push(
+    createTextElement('h4', 'step-explain__label', UI.stepWhatTitle),
+    createTextElement('p', 'step-explain__what', step.what),
+  );
+  if (Array.isArray(step.records) && step.records.length > 0) {
+    const list = createTextElement('ul', 'step-explain__list');
+    step.records.forEach((record) => {
+      const row = createTextElement('li', 'step-explain__record');
+      row.append(
+        createTextElement('span', 'step-explain__when', record.when || ''),
+        createTextElement('code', 'step-explain__text', record.text),
+      );
+      list.append(row);
+    });
+    parts.push(createTextElement('h4', 'step-explain__label', UI.stepRecordsTitle), list);
+  }
+  if (Array.isArray(step.code) && step.code.length > 0) {
+    const list = createTextElement('ul', 'step-explain__list');
+    step.code.forEach((entry) => {
+      const row = createTextElement('li', 'step-explain__code');
+      row.append(createTextElement('code', 'step-explain__name', entry.name));
+      if (entry.file) row.append(createTextElement('span', 'step-explain__file', entry.file));
+      list.append(row);
+    });
+    parts.push(createTextElement('h4', 'step-explain__label', UI.stepCodeTitle), list);
+  }
+  panel.replaceChildren(...parts);
+  panel.scrollTop = 0;
+}
+
+/** 실제 렌더된 간선의 끝점과 분기 이름으로 화면 밖의 다음 단계까지 이동한다. 설명이 있으면 기둥도 함께 바꾼다. */
 function bindFlowTrace(diagram, isOverview) {
   const trace = document.querySelector('#flowTrace');
-  if (!trace || isOverview) return;
+  if (!trace || isOverview) return null;
   const definitions = DIAGRAM_SERVICES.nodeDefinitions(diagram.mermaidCode);
   const labels = new Map(definitions.map((node) => [node.id,
     node.label.replace(/<br\s*\/?>/gi, ' · ').replace(/<[^>]+>/g, '').replace(/#quot;/g, '"')]));
+  // 설명 기둥 제목은 라벨 첫 줄만 쓴다(나머지 줄은 그림과 따라가기 줄에 이미 보인다).
+  const titles = new Map(definitions.map((node) => [node.id, plainLabelLines(node.label)[0] || node.id]));
   const nodes = new Map();
   elements.diagramMount.querySelectorAll('g.node').forEach((node) => {
     const id = [...labels.keys()].find((id) => matchesRenderedNodeId(node.id, id));
@@ -849,6 +955,13 @@ function bindFlowTrace(diagram, isOverview) {
       .map((shape) => ({ shape, stroke: shape.style.getPropertyValue('stroke'),
         priority: shape.style.getPropertyPriority('stroke'), width: shape.style.getPropertyValue('stroke-width'),
         widthPriority: shape.style.getPropertyPriority('stroke-width') }))]));
+  const steps = diagram.steps && typeof diagram.steps === 'object' ? diagram.steps : {};
+  const described = [...nodes.keys()].filter((id) => Object.hasOwn(steps, id)).length;
+  // 설명이 하나라도 있는 흐름만 기둥을 연다. 설명 없는 흐름은 지금처럼 캔버스가 전체 폭을 쓴다.
+  if (described > 0 && elements.stepExplain) {
+    elements.diagramStage?.classList.add('has-steps');
+    elements.stepExplain.hidden = false;
+  }
   let current = null;
   const history = [];
 
@@ -894,6 +1007,9 @@ function bindFlowTrace(diagram, isOverview) {
     }
     trace.replaceChildren(fragment);
     trace.hidden = false;
+    if (described > 0) {
+      renderStepExplain(Object.hasOwn(steps, id) ? steps[id] : null, titles.get(id));
+    }
     if (move) {
       nodes.get(id)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
       (trace.querySelector('[data-next-node]') || trace.querySelector('button'))?.focus({ preventScroll: true });
@@ -914,6 +1030,14 @@ function bindFlowTrace(diagram, isOverview) {
   });
   const first = definitions.find((node) => nodes.has(node.id));
   if (first) select(first.id);
+  return { total: nodes.size, described };
+}
+
+// 설명 기둥이 고정된 따라가기 줄 바로 아래에 붙도록 줄 높이를 CSS 변수로 넘긴다(버튼 수에 따라 줄 높이가 바뀐다).
+if (elements.flowTrace && elements.diagramPanel && typeof ResizeObserver === 'function') {
+  new ResizeObserver(() => {
+    elements.diagramPanel.style.setProperty('--flow-trace-h', `${elements.flowTrace.offsetHeight}px`);
+  }).observe(elements.flowTrace);
 }
 
 async function showDiagram(diagramId, { reveal = false, focusPanel = false } = {}) {
@@ -971,7 +1095,11 @@ async function loadDiagrams() {
 
     renderNavigation();
     const filterCount = Object.keys(FILTER_ITEMS).length;
-    setDataStatus(`${state.diagrams.length}개 다이어그램${filterCount ? ` · ${UI.filterLabel} ${filterCount}개` : ''}`);
+    // 단계 설명 블록에 문제가 있는 흐름은 그 화면을 열지 않아도 알 수 있게 원본 상태 줄에도 센다.
+    const stepsProblemCount = state.diagrams.filter((diagram) => Array.isArray(diagram.stepsErrors)
+      && diagram.stepsErrors.length > 0).length;
+    setDataStatus(`${state.diagrams.length}개 다이어그램${filterCount ? ` · ${UI.filterLabel} ${filterCount}개` : ''}${
+      stepsProblemCount ? ` · 단계 설명 문제 ${stepsProblemCount}곳` : ''}`);
     await showDiagram(getOverview().id);
   } catch (error) {
     showLoadError(error);
@@ -1570,6 +1698,15 @@ async function buildStandaloneHtml() {
   if (navList) {
     navList.replaceChildren();
   }
+  // 설명 기둥·문제 안내는 내보낸 파일이 열릴 때 데이터(state.diagrams의 steps)로 다시 그린다.
+  doc.querySelector('#diagramStage')?.classList.remove('has-steps');
+  ['#stepExplain', '#stepsNotice'].forEach((selector) => {
+    const node = doc.querySelector(selector);
+    if (node) {
+      node.replaceChildren();
+      node.hidden = true;
+    }
+  });
 
   const head = doc.querySelector('head');
   const style = document.createElement('style');

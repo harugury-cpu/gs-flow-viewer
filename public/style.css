@@ -566,6 +566,8 @@ button:focus-visible,
   color: var(--fg-dim);
   font-size: 11px;
   font-weight: 400;
+  /* 상태 줄이 길어져 줄바꿈될 때 "2곳"처럼 숫자와 단위가 갈라지지 않게 띄어쓰기에서만 나눈다. */
+  word-break: keep-all;
 }
 
 .status-dot {
@@ -722,6 +724,132 @@ button:focus-visible,
   padding: 6px 12px;
   line-height: 1.5;
   text-align: left;
+}
+
+/*
+ * 단계 설명 기둥: 그림이 주인이고 설명은 따라온다.
+ * 좁은 화면에서는 문서 순서대로 따라가기 줄 바로 아래, 넓은 화면에서는 캔버스 오른쪽 기둥.
+ * 캔버스 위에 겹치지 않고 자기 칸을 가지므로 현재 단계를 가리지 않는다. 설명 없는 흐름은 .has-steps가 없어 그대로다.
+ */
+.step-explain[hidden] { display: none; }
+
+.step-explain {
+  min-width: 0;
+  padding: 4px 0 20px;
+  color: var(--fg-primary);
+  font-size: 13px;
+}
+
+.step-explain__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  line-height: 1.4;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.step-explain__label {
+  margin: 18px 0 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+  letter-spacing: 0.01em;
+}
+
+.step-explain__what {
+  max-width: 62ch;
+  margin: 0;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.step-explain__missing {
+  margin: 10px 0 0;
+  color: var(--fg-muted);
+  line-height: 1.6;
+}
+
+.step-explain__list {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.step-explain__record {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr);
+  gap: 10px;
+  align-items: baseline;
+}
+
+.step-explain__when {
+  color: var(--fg-dim);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+.step-explain__text,
+.step-explain__name {
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.55;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.step-explain__code {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+
+.step-explain__file {
+  color: var(--fg-muted);
+  font-family: var(--mono);
+  font-size: 11px;
+}
+
+.steps-notice__title {
+  display: block;
+  font-weight: 500;
+}
+
+.steps-notice__list {
+  margin: 6px 0 0;
+  padding-left: 18px;
+}
+
+@media (min-width: 1180px) {
+  .diagram-stage.has-steps {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 380px);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .diagram-stage.has-steps > .diagram-viewport {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  /* 페이지를 내려도 고정된 따라가기 줄 바로 아래에 붙어 있고, 글이 길면 기둥 안에서만 스크롤한다. */
+  .diagram-stage.has-steps > .step-explain {
+    position: sticky;
+    top: calc(var(--flow-trace-h, 0px) + 12px);
+    grid-column: 2;
+    grid-row: 1;
+    max-height: calc(100dvh - var(--flow-trace-h, 0px) - 24px);
+    overflow-y: auto;
+    padding: 4px 0 4px 24px;
+    border-left: 1px solid var(--border);
+  }
 }
 
 .diagram-error {

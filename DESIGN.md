@@ -86,7 +86,7 @@
 ### Grid
 
 - 데스크톱 셸: 사이드바 300px + 유동 메인 컬럼
-- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소
+- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소, 1180px 이상에서 단계 설명이 있는 흐름은 캔버스 + 오른쪽 설명 기둥 2열
 - 섹션 위/아래 여백은 넉넉하게(28~40px), 섹션 간 배경 변화 없이 `border-top` 하나로 끝낸다.
 
 ## 5. Components
@@ -100,11 +100,25 @@
 
 ### Diagram canvas
 
-- **구조**: `main > header + section > div.diagram-viewport + div.title-block`
+- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + div.diagram-viewport) + div.title-block`
 - **뷰포트**: `--bg-secondary` 카드 표면, `--radius-md`(12px) 라운드. 장식적 그리드·코너마크 없음 — X Business 원칙(컬러 최소화, 여백의 힘)에 따라 절제.
 - **title block**: 그리드 셀 대신 얇은 `border-top` + 인라인 label:value 행. `app.js`의 `setTitleBlock()`이 `showDiagram`/`renderDiagram` 타이밍에 값을 채운다.
 - **접근성**: heading hierarchy, 오류는 상태 리전, 드릴다운 노드는 키보드 포커스 가능한 버튼.
-- **상세 따라가기**: 노드를 선택하면 실제 연결선의 분기 이름으로 다음 단계 버튼을 만든다. 이동한 노드를 화면 가운데로 가져오고 이전 단계로 복귀할 수 있다. 조작부는 캔버스 위에서 스크롤 중에도 보이며, 다이어그램은 원래 글씨 크기로 표시하고 캔버스가 가로 스크롤을 맡는다.
+- **상세 따라가기**: 노드를 선택하면 실제 연결선의 분기 이름으로 다음 단계 버튼을 만든다. 이동한 노드를 화면 가운데로 가져오고 이전 단계로 복귀할 수 있다. 조작부는 캔버스 위에서 스크롤 중에도 보이며, 다이어그램은 원래 글씨 크기로 표시하고 캔버스가 가로 스크롤을 맡는다. 원본 섹션에 `steps` 블록이 있으면 선택한 단계의 설명이 함께 따라온다(아래 단계 설명 기둥). 흐름을 열면 첫 단계가 선택되어 누르기 전에도 설명이 보이고, 힌트 줄이 설명 범위("모든 단계(N개)에 설명 있음" / "설명 있는 단계 M개(전체 N개)")를 알린다.
+
+### 단계 설명 기둥 (`aside.step-explain`)
+
+판단: 따라가는 단계에서 실제로 무슨 일이 일어나는지 읽는다. 그림이 주인이고 설명은 따라온다.
+
+- **구조**: `section.diagram-panel > nav.flow-trace + div.diagram-stage > aside.step-explain + div.diagram-viewport`. 기둥은 DOM에서 캔버스 앞(따라가기 줄 바로 다음)에 있다.
+- **배치**: 1180px 이상에서 `.diagram-stage.has-steps`가 `minmax(0,1fr) clamp(280px, 26vw, 380px)` 2열 그리드가 되어 캔버스 오른쪽에 기둥을 둔다. 기둥은 자기 칸을 가지므로 캔버스 위에 겹치지 않고, 현재 단계 노드를 가리지 않는다. 넓은 그림은 좁아진 캔버스가 가로 스크롤을 맡는다. 그보다 좁으면 문서 순서대로 따라가기 줄 바로 아래에 놓인다(고정하지 않음 — 고정하면 캔버스의 현재 단계를 덮는다).
+- **고정**: 넓은 화면에서 `position: sticky`, `top = --flow-trace-h + 12px`. `--flow-trace-h`는 `ResizeObserver`가 따라가기 줄 높이(버튼 줄바꿈에 따라 변함)를 재서 패널에 넣는다. 글이 길면 기둥 안에서만 세로 스크롤한다.
+- **내용 순서**: 단계 제목(노드 라벨 첫 줄, 15px/580) → `여기서 일어나는 일`(13px 본문, 줄간 1.65) → `기록에 남는 말`(왼쪽 64px `when` 라벨 11px `--fg-dim` + mono 12px 문구) → `담당 코드`(mono 함수명 + 11px `--fg-muted` 파일명). 소제목은 12px/500 `--fg-muted`. `records`·`code`가 없으면 그 소제목도 만들지 않는다.
+- **표면**: 카드·배경·그림자 없음. 넓은 화면에서 `border-left: 1px solid var(--border)` 한 줄로만 캔버스와 구분한다. 강조색은 쓰지 않는다(현재 노드 테두리가 이미 accent).
+- **빈 상태**: 설명이 하나도 없는 흐름은 `.has-steps`가 붙지 않아 기둥 자체가 없고 캔버스가 전체 폭을 쓴다. 설명이 있는 흐름에서 설명 없는 단계를 고르면 제목 + "이 단계에는 적어 둔 설명이 없습니다" 한 줄만 둔다(빈 소제목 없음, 레이아웃은 그대로라 캔버스가 튀지 않음).
+- **한글 줄바꿈**: 본문·기록 문구는 `word-break: keep-all` + `overflow-wrap: anywhere`.
+- **문구 설정**: `ui.stepWhatTitle` · `ui.stepRecordsTitle` · `ui.stepCodeTitle` · `ui.stepMissing` · `ui.stepsHint` · `ui.stepsNoticeTitle`. 설정 파일에 없으면 `app.js` 기본값.
+- **원본 문제 안내** (`#stepsNotice`): steps 블록이 깨졌거나 노드와 안 맞는 키가 있으면 따라가기 줄 아래에 `.diagram-error` 모양(`--danger` 글자 + `--danger-soft` 면)으로 문제 목록을 둔다. 그림과 맞는 설명은 그대로 보이고, 사이드바 상태 줄에 "단계 설명 문제 N곳"이 붙는다.
 
 ### Edges & groups
 

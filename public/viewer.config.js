@@ -14,6 +14,13 @@ window.FLOW_VIEWER_CONFIG = {
     legendTitle: '분류 색 범례',
     featuredBadge: '주요 진입점',
     featuredAnnotation: '주요 실행 진입점',
+    // 단계 설명 기둥(원본 섹션에 steps 블록이 있을 때만 표시). 생략하면 app.js 기본 문구를 쓴다.
+    stepWhatTitle: '여기서 일어나는 일',
+    stepRecordsTitle: '기록에 남는 말',
+    stepCodeTitle: '담당 코드',
+    stepMissing: '이 단계에는 적어 둔 설명이 없습니다.',
+    stepsHint: '노드나 다음 단계 버튼을 누르면 그 단계의 설명이 따라옵니다',
+    stepsNoticeTitle: '단계 설명 블록에 문제가 있습니다',
   },
   preferredGroups: [],
   filters: {

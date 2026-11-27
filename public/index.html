@@ -75,8 +75,13 @@
           </div>
           <nav id="flowTrace" class="flow-trace" aria-label="단계 따라가기" hidden></nav>
           <div id="diagramError" class="diagram-error" role="alert" hidden></div>
-          <div id="diagramViewport" class="diagram-viewport" tabindex="0" role="region" aria-label="흐름도 캔버스, 방향키로 스크롤">
-            <div id="diagramMount" class="diagram-mount"></div>
+          <div id="stepsNotice" class="diagram-error steps-notice" role="status" hidden></div>
+          <div id="diagramStage" class="diagram-stage">
+            <!-- 단계 설명: 넓은 화면은 캔버스 오른쪽 기둥, 좁은 화면은 따라가기 줄 바로 아래(문서 순서 그대로). -->
+            <aside id="stepExplain" class="step-explain" aria-label="단계 설명" aria-live="polite" hidden></aside>
+            <div id="diagramViewport" class="diagram-viewport" tabindex="0" role="region" aria-label="흐름도 캔버스, 방향키로 스크롤">
+              <div id="diagramMount" class="diagram-mount"></div>
+            </div>
           </div>
           <div class="title-block" aria-hidden="true">
             <div class="title-block__cell">
