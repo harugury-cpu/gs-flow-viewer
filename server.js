@@ -1,8 +1,11 @@
 const http = require('node:http');
+const crypto = require('node:crypto');
 const fs = require('node:fs');
 const path = require('node:path');
 // 브라우저의 단계 따라가기와 같은 노드 정의 파서로 steps 키를 확인한다.
 const { nodeDefinitions } = require('./public/diagram-services');
+// 클로드에게 묻기(선택 기능): 질문창을 쓸 때만 실행한 사람의 Claude Code CLI를 부른다.
+const { createAsk } = require('./ask-runner');
 
 const PORT = Number(process.env.PORT) || 4747;
 const PUBLIC_DIR = path.join(__dirname, 'public');
@@ -24,6 +27,7 @@ const MIME_TYPES = {
   '.css': 'text/css; charset=utf-8',
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
 };
@@ -278,15 +282,88 @@ function getSafePublicPath(requestPath) {
   return absolutePath;
 }
 
-function createServer() {
-  return http.createServer((request, response) => {
+function sendIndex(response, ask, request) {
+  fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (error, html) => {
+    if (error) {
+      response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Internal Server Error');
+      return;
+    }
+    // 화면의 스크립트는 이 응답에서 만든 nonce가 붙은 것과 이 서버의 파일만 실행되고, 이 서버 밖으로는 요청하지 못한다.
+    // 흐름도 내용으로 화면에 스크립트가 끼어들더라도 질문 토큰으로 얻은 답을 밖으로 보낼 길이 없게 한다.
+    const nonce = crypto.randomBytes(16).toString('base64');
+    response.writeHead(200, {
+      'Cache-Control': 'no-store',
+      'Content-Type': MIME_TYPES['.html'],
+      'Content-Security-Policy': [
+        "default-src 'self'",
+        `script-src 'self' 'nonce-${nonce}'`,
+        "style-src 'self' 'unsafe-inline'",
+        "img-src 'self' data: blob:",
+        "font-src 'self' data:",
+        "connect-src 'self'",
+        "object-src 'none'",
+        "base-uri 'none'",
+        "form-action 'none'",
+        "frame-ancestors 'none'",
+      ].join('; '),
+    });
+    // 질문창 토큰은 이 컴퓨터 주소로 받은 화면에만 넣는다. 토큰이 없으면 화면에 질문창이 생기지 않는다.
+    const page = html
+      .replace('</head>', `${ask.pageScript(request)}</head>`)
+      .replace(/<script\b/g, `<script nonce="${nonce}"`);
+    response.end(page);
+  });
+}
+
+/**
+ * @param {object} [options]
+ * @param {object} [options.ask] 질문 기능 설정(테스트용 덮어쓰기). 기본은 환경 변수
+ *   FLOW_ASK(off면 끔) · FLOW_CLAUDE_BIN(CLI 경로) · FLOW_SOURCE_DIR(읽을 프로젝트 폴더).
+ */
+function createServer(options = {}) {
+  const ask = createAsk({
+    enabled: !/^(off|0|false|no)$/i.test(process.env.FLOW_ASK || ''),
+    claudeBin: process.env.FLOW_CLAUDE_BIN || '',
+    sourceDir: process.env.FLOW_SOURCE_DIR || '',
+    diagramPath: SOURCE_MARKDOWN_PATH,
+    parseDiagrams,
+    viewerDir: __dirname,
+    ...options.ask,
+  });
+
+  const server = http.createServer(async (request, response) => {
+    let requestUrl;
+    try {
+      requestUrl = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+    } catch (error) {
+      // 주소로 읽을 수 없는 Host·경로는 서버를 멈추지 않고 거절한다.
+      response.writeHead(400, { 'Content-Type': 'text/plain; charset=utf-8' });
+      response.end('Bad Request');
+      return;
+    }
+
+    try {
+      if (await ask.route(request, response, requestUrl)) {
+        return;
+      }
+    } catch (error) {
+      if (!response.headersSent) {
+        sendJson(response, 500, { error: '질문을 처리하지 못했습니다.' });
+      }
+      return;
+    }
+
     if (request.method !== 'GET') {
       response.writeHead(405, { Allow: 'GET' });
       response.end('Method Not Allowed');
       return;
     }
 
-    const requestUrl = new URL(request.url, `http://${request.headers.host || 'localhost'}`);
+    if (requestUrl.pathname === '/' || requestUrl.pathname === '/index.html') {
+      sendIndex(response, ask, request);
+      return;
+    }
 
     if (requestUrl.pathname === '/diagrams.json') {
       try {
@@ -343,11 +420,27 @@ function createServer() {
       response.end(file);
     });
   });
+  server.ask = ask;
+  server.on('close', () => ask.close());
+  return server;
 }
 
 if (require.main === module) {
-  createServer().listen(PORT, '127.0.0.1', () => {
+  const server = createServer();
+  // 질문 실행 중 서버를 끄면 Claude Code와 흐름도 사본도 함께 정리한다.
+  // 터미널 창을 닫을 때(SIGHUP)도 정리한다.
+  ['SIGINT', 'SIGTERM', 'SIGHUP'].forEach((signal) => process.on(signal, () => {
+    server.ask.close();
+    process.exit(0);
+  }));
+  server.listen(PORT, '127.0.0.1', () => {
     console.log(`Project Flow Viewer listening at http://localhost:${PORT}`);
+    if (server.ask.enabled) {
+      const source = server.ask.sourceInfo();
+      console.log(source.configured
+        ? `[클로드에게 묻기] 읽을 프로젝트: ${source.path}`
+        : `[클로드에게 묻기] ${source.problem || '읽을 프로젝트 없음 — 다이어그램만 보고 답합니다(FLOW_SOURCE_DIR로 지정 가능)'}`);
+    }
     try {
       // 시작할 때 한 번 읽어 단계 설명 현황과 문제를 바로 보여 준다(문제가 있으면 reportStepsWarnings가 출력).
       const described = readDiagrams().filter((diagram) => diagram.steps);

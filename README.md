@@ -6,7 +6,7 @@
 
 - `prompts/generate-diagrams.md`: 어떤 AI에서도 사용할 수 있는 흐름도 생성 명세
 - `skills/project-flow-diagrams/SKILL.md`: 스킬을 지원하는 에이전트용 선택 진입점
-- `server.js`와 `public/`: 생성된 `diagrams.md`를 표시하는 AI 없는 로컬 뷰어
+- `server.js`와 `public/`: 생성된 `diagrams.md`를 표시하는 로컬 뷰어. 질문창(「클로드에게 묻기」)을 쓸 때만 실행한 사람의 Claude Code를 부른다
 
 ## 빠른 시작
 
@@ -39,7 +39,7 @@ mermaid 그림과 다른 섹션은 바꾸지 말고, 프로젝트 소스 <소스
 
 Codex·Claude처럼 `SKILL.md` 형식의 스킬을 지원하는 환경에서는 `skills/project-flow-diagrams`를 설치하거나 직접 지정할 수 있습니다. 스킬을 지원하지 않는 환경에서는 공통 프롬프트만 사용하면 됩니다.
 
-AI 서비스에 소스를 제공할 때는 조직의 코드·개인정보·기밀정보 반출 정책을 먼저 확인하세요. 뷰어 자체는 AI나 외부 API를 호출하지 않습니다.
+AI 서비스에 소스를 제공할 때는 조직의 코드·개인정보·기밀정보 반출 정책을 먼저 확인하세요. 뷰어는 질문창을 켰을 때만 실행한 사람의 Claude Code를 부르고(아래 「클로드에게 묻기」), 그 밖에는 AI나 외부 API를 호출하지 않습니다.
 
 ## 지원하는 프로젝트
 
@@ -109,6 +109,74 @@ flowchart TD
 - 화면 소제목은 설정 `ui.stepWhatTitle`·`ui.stepRecordsTitle`·`ui.stepCodeTitle`·`ui.stepMissing`·`ui.stepsHint`·`ui.stepsNoticeTitle`로 바꿀 수 있습니다. 설정 파일에 키가 없으면 기본 문구를 씁니다.
 - 뷰어는 설명을 만들거나 고치지 않습니다. 글은 다이어그램을 만드는 사람이나 AI가 코드를 읽고 함께 써 둡니다.
 
+## 클로드에게 묻기(선택)
+
+흐름도를 보다가 그림과 설명만으로 풀리지 않는 것을 화면에서 물으면, **뷰어를 띄운 사람의 Claude Code**가 그 프로젝트 소스를 읽고 답합니다. API 키는 필요 없고, 각자 자기 Claude Code 로그인을 씁니다. 읽기 전용이라 다이어그램이나 소스를 바꾸지 않습니다.
+
+### 필요한 것
+
+1. [Claude Code](https://docs.claude.com/en/docs/claude-code) CLI 설치
+2. 뷰어를 띄우는 그 컴퓨터의 터미널에서 로그인: `claude auth login`
+3. 뷰어를 서버로 실행(`node server.js`). HTML 내보내기로 만든 파일에는 질문창이 없습니다.
+
+준비가 안 돼 있으면 질문창 대신 무엇이 필요한지 안내가 보이고, 나머지 화면은 그대로 동작합니다. 옵션을 모른다는 오류가 나면 `claude update`로 CLI를 올립니다.
+
+### 읽는 프로젝트
+
+따로 설정하지 않아도 됩니다. `DIAGRAM_SOURCE`로 지정한 흐름도 파일이 들어 있는 **git 저장소**(없으면 그 파일의 폴더)를 읽습니다. 프로젝트 안에 `diagrams.md`를 두고 쓰면 그 프로젝트가 그대로 소스가 됩니다.
+
+```bash
+DIAGRAM_SOURCE=/path/to/project/diagrams.md node server.js
+# → /path/to/project(git 저장소)를 읽고 답함
+```
+
+- 흐름도와 코드가 다른 곳에 있으면 `FLOW_SOURCE_DIR=/path/to/source`로 정합니다.
+- 뷰어에 들어 있는 기본 예시를 보는 중이거나 소스 폴더를 못 찾으면, 패널 머리에 "다이어그램만 보고 답함"이 표시되고 흐름도만 근거로 답합니다.
+- 서버를 켤 때 출력의 `[클로드에게 묻기] 읽을 프로젝트: …` 줄로 확인할 수 있습니다.
+
+### 쓰는 법
+
+- 헤더의 **클로드에게 묻기**: 지금 보고 있는 흐름을 질문 맥락으로 붙여 패널을 엽니다. 넓은 화면(1180px 이상)은 단계 설명 기둥 자리, 좁은 화면은 따라가기 줄 아래에 뜹니다.
+- 단계 설명 끝의 **이 단계 물어보기**: 흐름 제목·노드 ID·노드 이름·그 단계 설명(what·records·code)을 질문에 함께 넣습니다. 들어가는 맥락은 입력칸 위 칩으로 보이고, ×로 뺄 수 있습니다. 질문을 비워 보내면 "이 단계가 실제 코드에서 어떻게 동작하는지"를 묻습니다.
+- 진행 중에는 무엇을 읽는지("server.js 읽는 중 · 12초")가 보이고, **멈추기**로 그만둘 수 있습니다.
+- 답 아래 **관련 위치** 버튼을 누르면 그 흐름·단계로 이동합니다. 답에 나온 위치가 흐름도에 없으면 버튼을 만들지 않고, 목록 뒤에 회색 글자로 어떤 위치였는지 남깁니다.
+- 다시 입력하면 같은 대화로 이어집니다(`--resume`). **새 대화**로 끊습니다.
+
+### 실행 방식
+
+질문마다 아래처럼 Claude Code를 한 번 실행합니다. 실행 방식(읽기 도구만 주는 `claude -p`, 진행 표시, `session_id`로 이어 묻기, 토큰·같은 origin 검사)은 [haydenschmitty/floorplan](https://github.com/haydenschmitty/floorplan)(MIT © Hayden Smith)의 Ask를 참고했고, 코드는 복사하지 않고 이 뷰어에 맞춰 새로 작성했습니다.
+
+```text
+claude -p --output-format stream-json --verbose
+  --restricted                                    # 설정 파일·훅을 읽지 않고, 파일 도구를 작업 폴더 안에 가둠
+  --strict-mcp-config --mcp-config '{"mcpServers":{}}'   # MCP 서버 없음
+  --tools Read,Grep,Glob                          # 읽기 도구만
+  --permission-prompts none                       # 승인이 필요한 일은 자동 거절
+  --settings '{"permissions":{"deny":["Read(**/.env)","Read(**/.env.*)","Read(**/*.pem)","Read(**/*.key)"]}}'
+  --json-schema <답 모양> --append-system-prompt <지침>
+  [--add-dir <흐름도 사본 폴더>] [--resume <대화 ID>]
+```
+
+- 작업 폴더는 읽는 프로젝트입니다. 흐름도는 질문마다 임시 폴더에 사본을 만들어 함께 엽니다.
+- `--restricted`는 그 프로젝트의 `CLAUDE.md`를 자동으로 넣지 않으므로, 뷰어가 읽는 프로젝트 맨 위 `CLAUDE.md`(그 폴더 안의 실제 파일, 앞 2만 자)를 지침에 붙입니다.
+- `--setting-sources project`를 쓰지 않는 이유: 받은 저장소의 `.claude/settings.json` 훅이 신뢰 확인 없이 질문마다 실행되기 때문입니다.
+- 답은 `{ answer, refs: [{ flow, node, note }] }` 모양으로 받고, 뷰어가 `refs`를 실제 흐름도와 대조한 뒤에만 이동 버튼으로 만듭니다.
+
+| 환경 변수 | 뜻 |
+|------|------|
+| `FLOW_ASK=off` | 질문창을 끕니다(버튼·API 없음). |
+| `FLOW_SOURCE_DIR` | 읽을 프로젝트 폴더를 직접 정합니다. |
+| `FLOW_CLAUDE_BIN` | `claude` CLI 경로. PATH·기본 설치 위치에서 못 찾을 때만 씁니다. |
+
+### 알아 둘 것
+
+- 질문하면 Claude Code가 읽은 소스 내용이 Anthropic으로 전송됩니다(평소 Claude Code를 쓸 때와 같음). 조직의 코드 반출 정책을 먼저 확인하세요. `.env`·`*.pem`·`*.key`는 읽지 않습니다.
+- 그 프로젝트의 설정 파일(`.claude/settings.json`)과 훅은 실행하지 않습니다.
+- 다른 Claude Code 세션 안에서 뷰어를 띄우면 로그인을 물려받지 못할 수 있습니다. 그때는 일반 터미널에서 띄웁니다.
+- 서버는 `127.0.0.1`에만 열립니다. 질문은 서버를 켤 때마다 새로 만드는 토큰을 가진 이 뷰어 화면에서만 받습니다(같은 origin, `127.0.0.1`·`localhost` 주소). 다른 웹페이지나 다른 이름으로 들어온 화면은 질문을 보낼 수 없고, 화면의 스크립트는 CSP로 이 서버 밖에 요청하지 못합니다.
+- **같은 컴퓨터의 다른 사용자 계정은 막지 못합니다.** 그 계정의 프로그램도 `127.0.0.1`에서 화면을 받아 토큰을 얻을 수 있습니다. 여러 사람이 함께 쓰는 컴퓨터에서는 `FLOW_ASK=off`로 끕니다.
+- 한 번에 2개까지, 질문 하나에 5분까지 실행합니다. 탭을 닫거나 멈추기를 누르면 실행 중인 Claude Code도 멈춥니다.
+
 ## 프로젝트별 설정
 
 기본 설정은 `public/viewer.config.js`이며 특정 프로젝트 정보가 없습니다. 개인 또는 조직 설정은 별도 JavaScript 파일로 만들고 환경 변수로 지정합니다.
@@ -170,8 +238,11 @@ Mermaid는 `strict` 보안 수준으로 렌더링합니다. 전체 구조의 드
 - `.codex/prompts/generate-diagrams.md`: Codex 프로젝트 프롬프트 호환 진입점
 - `skills/project-flow-diagrams/SKILL.md`: 선택적 에이전트 스킬
 - `server.js`: 로컬 정적 파일 서버와 Markdown 파서(mermaid 섹션 + 선택적 `steps` 블록)
+- `ask-runner.js`: 클로드에게 묻기 서버 쪽(CLI 찾기·상태·실행·토큰/origin/주소 검사)
 - `public/index.html`: 화면 구조와 로컬 Mermaid 번들 로드
 - `public/app.js`: 탐색, 렌더링, 드릴다운, 선택 필터
+- `public/ask-panel.mjs`: 클로드에게 묻기 패널(서버가 토큰을 준 화면에서만 불러옴)
+- `test-fixtures/fake-claude.js`: 테스트용 가짜 Claude Code CLI
 - `public/viewer.config.js`: 개인정보나 조직 정보가 없는 기본 설정
 - `DESIGN.md`: UI 토큰과 컴포넌트 계약
 

@@ -86,7 +86,7 @@
 ### Grid
 
 - 데스크톱 셸: 사이드바 300px + 유동 메인 컬럼
-- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소, 1180px 이상에서 단계 설명이 있는 흐름은 캔버스 + 오른쪽 설명 기둥 2열
+- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소, 1180px 이상에서 단계 설명이 있는 흐름(또는 질문 패널을 연 화면)은 캔버스 + 오른쪽 기둥 2열
 - 섹션 위/아래 여백은 넉넉하게(28~40px), 섹션 간 배경 변화 없이 `border-top` 하나로 끝낸다.
 
 ## 5. Components
@@ -100,7 +100,7 @@
 
 ### Diagram canvas
 
-- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + div.diagram-viewport) + div.title-block`
+- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + aside.ask-panel? + div.diagram-viewport) + div.title-block` (`ask-panel`은 질문창이 켜진 서버 화면에서만 생긴다)
 - **뷰포트**: `--bg-secondary` 카드 표면, `--radius-md`(12px) 라운드. 장식적 그리드·코너마크 없음 — X Business 원칙(컬러 최소화, 여백의 힘)에 따라 절제.
 - **title block**: 그리드 셀 대신 얇은 `border-top` + 인라인 label:value 행. `app.js`의 `setTitleBlock()`이 `showDiagram`/`renderDiagram` 타이밍에 값을 채운다.
 - **접근성**: heading hierarchy, 오류는 상태 리전, 드릴다운 노드는 키보드 포커스 가능한 버튼.
@@ -119,6 +119,20 @@
 - **한글 줄바꿈**: 본문·기록 문구는 `word-break: keep-all` + `overflow-wrap: anywhere`.
 - **문구 설정**: `ui.stepWhatTitle` · `ui.stepRecordsTitle` · `ui.stepCodeTitle` · `ui.stepMissing` · `ui.stepsHint` · `ui.stepsNoticeTitle`. 설정 파일에 없으면 `app.js` 기본값.
 - **원본 문제 안내** (`#stepsNotice`): steps 블록이 깨졌거나 노드와 안 맞는 키가 있으면 따라가기 줄 아래에 `.diagram-error` 모양(`--danger` 글자 + `--danger-soft` 면)으로 문제 목록을 둔다. 그림과 맞는 설명은 그대로 보이고, 사이드바 상태 줄에 "단계 설명 문제 N곳"이 붙는다.
+
+### 클로드에게 묻기 패널 (`aside.ask-panel`)
+
+판단: 보고 있는 흐름·단계에서 그림과 설명으로 안 풀리는 의문을 묻고, 답이 가리키는 단계가 정말 그런지 그림에서 바로 대조한다. 그림이 주인이고, 답은 그림으로 데려가는 길잡이다.
+
+- **언제 생기나**: 뷰어 서버가 이 컴퓨터 주소로 준 화면(`window.FLOW_VIEWER_ASK` 토큰)에서만 `public/ask-panel.mjs`가 헤더 버튼과 패널을 만든다. 내보낸 HTML·`FLOW_ASK=off`에는 없다. 만든 요소에는 `data-export="omit"`을 붙여 내보내기에서 뺀다.
+- **진입점**: 헤더 `클로드에게 묻기`(action-button, 열려 있으면 `aria-pressed=true`로 테두리·글자가 `--fg-primary`) — 지금 흐름을 맥락으로 붙인다. 단계 설명 끝 `이 단계 물어보기`(action-button) — 흐름·노드·단계 설명을 맥락으로 붙인다.
+- **배치**: 단계 설명 기둥과 같은 칸을 번갈아 쓴다. 1180px 이상은 `.diagram-stage.has-ask`가 설명 기둥과 같은 2열 그리드(`minmax(0,1fr) clamp(280px, 26vw, 380px)`)를 만들고 패널이 오른쪽 칸에 sticky로 선다. 열려 있는 동안 설명 기둥은 숨고, 닫기 버튼 이름이 `단계 설명 보기`가 되어 닫으면 무엇이 돌아오는지 알린다. 좁은 화면은 따라가기 줄 바로 아래 문서 순서에 놓이고 기록만 `60vh`까지 스크롤한다. 캔버스 위에 겹치지 않으므로 현재 단계 노드를 가리지 않는다.
+- **머리**: 제목(15px/580) + `새 대화`·`닫기` 텍스트 버튼 + 읽는 곳 한 줄(12px `--fg-muted`, 경로는 title). 소스 없이 다이어그램만 보고 답하는 상태는 답의 근거가 달라지므로 본문색 500으로 분명히 보인다.
+- **기록**: 질문마다 `border-bottom` 한 줄로 구분(카드 없음). 맥락(12px muted) → 질문(13px/500) → 진행 줄(12px muted, "○○ 읽는 중 · N초") → 답(13px, 줄간 1.65) → `관련 위치 — 누르면 그림에서 그 단계로 이동`(12px muted 소제목 + action-button pill, 아래 12px muted 메모) → 메타(11px `--fg-dim`, 읽은 파일 수·초). 흐름도에서 찾지 못한 위치는 버튼 목록 뒤에 한 줄로 모아 `--fg-dim` 글자로 이유와 함께 적는다("답에 나온 위치 중 N곳(…)은 이 흐름도에 없어 버튼을 만들지 않았습니다"). 노드만 못 찾은 위치는 흐름 이름만 단 버튼이 된다. 방금 이동한 위치 버튼은 `--accent` 테두리·글자 — 캔버스의 현재 단계 테두리와 짝.
+- **답 글**: 텍스트 노드로만 그린다(innerHTML 없음). 문단·목록·`code`(mono 12px, `--bg-secondary`)·굵게·코드 블록만.
+- **입력**: 맥락 칩(pill 보더, 앞에 11px dim `함께 보냄`, 내용은 `○○ 흐름 › ○○ 단계 + 적어 둔 설명`, ×로 빼기) + textarea(13px, `--radius-sm`, focus는 accent 2px 외곽선) + 힌트(11px dim) + `보내기`(Primary pill: `--fg-primary` 면 + `--bg-primary` 글자). 실행 중에는 같은 자리가 `멈추기`(ghost pill). 질문을 보내거나 답이 오면 그 질문이 기록 맨 위에 오고 입력칸이 화면 안에 있게 스크롤한다(`scroll-margin-top`으로 sticky 따라가기 줄 아래에 맞춤).
+- **막혔을 때**: CLI 없음·로그인 필요·업데이트 필요는 입력칸 대신 안내(굵은 제목 → "질문창을 쓰려면 아래가 필요합니다" → 번호 목록, 명령어는 code → `다시 확인`). 질문 중 실패는 그 질문 아래 `--danger` 한국어 요약 한 줄 + CLI 원문을 11px dim으로 한 번.
+- **강조색**: 이동한 위치 표시와 입력 focus에만. 실패는 `--danger` 글자만(면 없음).
 
 ### Edges & groups
 

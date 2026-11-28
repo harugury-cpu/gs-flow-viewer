@@ -3,6 +3,10 @@ const state = {
   activeId: null,
   renderSequence: 0,
   activeFilterId: null,
+  // 상세 흐름의 단계 따라가기 조작(select 등). 전체 구조·렌더 중에는 null.
+  trace: null,
+  // 질문창이 켜져 있으면 단계 설명 끝에 「이 단계 물어보기」를 붙이는 함수(public/ask-panel.mjs가 넣는다).
+  stepAsk: null,
 };
 
 const elements = {
@@ -755,6 +759,7 @@ async function renderDiagram(diagram) {
   elements.diagramError.hidden = true;
   const trace = document.querySelector('#flowTrace');
   if (trace) trace.hidden = true;
+  state.trace = null;
   resetStepExplain();
   renderStepsNotice(diagram);
   elements.diagramStatus.textContent = '렌더링 중';
@@ -841,6 +846,7 @@ async function renderDiagram(diagram) {
       filterItem: filterItem ? filterItem.name : '—',
       status: 'RENDERED',
     });
+    document.dispatchEvent(new CustomEvent('flowviewer:rendered', { detail: { diagramId: diagram.id } }));
   } catch (error) {
     if (renderSequence === state.renderSequence && diagram.id === state.activeId) {
       showRenderError(error);
@@ -892,12 +898,21 @@ function renderStepsNotice(diagram) {
   );
 }
 
-function renderStepExplain(step, title) {
+/** 질문창이 켜져 있으면 설명 끝에 「이 단계 물어보기」를 둔다. 설명이 없는 단계도 물어볼 수 있다. */
+function stepAskButton(onAsk) {
+  if (typeof onAsk !== 'function') return [];
+  const control = createTextElement('button', 'action-button step-explain__ask', '이 단계 물어보기');
+  control.type = 'button';
+  control.addEventListener('click', onAsk);
+  return [control];
+}
+
+function renderStepExplain(step, title, onAsk) {
   const panel = elements.stepExplain;
   if (!panel) return;
   const parts = [createTextElement('h3', 'step-explain__title', title)];
   if (!step) {
-    parts.push(createTextElement('p', 'step-explain__missing', UI.stepMissing));
+    parts.push(createTextElement('p', 'step-explain__missing', UI.stepMissing), ...stepAskButton(onAsk));
     panel.replaceChildren(...parts);
     return;
   }
@@ -927,6 +942,7 @@ function renderStepExplain(step, title) {
     });
     parts.push(createTextElement('h4', 'step-explain__label', UI.stepCodeTitle), list);
   }
+  parts.push(...stepAskButton(onAsk));
   panel.replaceChildren(...parts);
   panel.scrollTop = 0;
 }
@@ -1008,7 +1024,8 @@ function bindFlowTrace(diagram, isOverview) {
     trace.replaceChildren(fragment);
     trace.hidden = false;
     if (described > 0) {
-      renderStepExplain(Object.hasOwn(steps, id) ? steps[id] : null, titles.get(id));
+      const onAsk = state.stepAsk ? () => state.stepAsk({ diagramId: diagram.id, nodeId: id }) : null;
+      renderStepExplain(Object.hasOwn(steps, id) ? steps[id] : null, titles.get(id), onAsk);
     }
     if (move) {
       nodes.get(id)?.scrollIntoView({ block: 'center', inline: 'center', behavior: 'auto' });
@@ -1028,6 +1045,14 @@ function bindFlowTrace(diagram, isOverview) {
       }
     });
   });
+  state.trace = {
+    diagramId: diagram.id,
+    has: (id) => nodes.has(id),
+    current: () => current,
+    select,
+    // 질문창이 켜지거나 꺼진 뒤 지금 단계의 설명을 다시 그린다(「이 단계 물어보기」 버튼 반영).
+    refresh: () => { if (current) select(current, { remember: false }); },
+  };
   const first = definitions.find((node) => nodes.has(node.id));
   if (first) select(first.id);
   return { total: nodes.size, described };
@@ -1698,8 +1723,10 @@ async function buildStandaloneHtml() {
   if (navList) {
     navList.replaceChildren();
   }
+  // 질문창은 뷰어 서버가 있어야 동작하므로 내보낸 파일에 넣지 않는다(토큰 스크립트는 위에서 script와 함께 빠진다).
+  doc.querySelectorAll('[data-export="omit"]').forEach((node) => node.remove());
   // 설명 기둥·문제 안내는 내보낸 파일이 열릴 때 데이터(state.diagrams의 steps)로 다시 그린다.
-  doc.querySelector('#diagramStage')?.classList.remove('has-steps');
+  doc.querySelector('#diagramStage')?.classList.remove('has-steps', 'has-ask');
   ['#stepExplain', '#stepsNotice'].forEach((selector) => {
     const node = doc.querySelector(selector);
     if (node) {
@@ -1803,5 +1830,47 @@ mermaid.initialize({
   },
 });
 
+/* ——— 클로드에게 묻기(선택 기능) 연결 ———
+ * 뷰어 서버가 이 컴퓨터 주소로 준 화면에만 토큰(window.FLOW_VIEWER_ASK)이 있다. 토큰이 없거나 내보낸 HTML이면
+ * 질문창 코드를 불러오지 않으므로 화면은 지금과 같다. 질문창은 아래 함수로만 흐름을 읽고 이동한다.
+ */
+function nodeTitle(diagram, nodeId) {
+  const node = diagram ? DIAGRAM_SERVICES.nodeDefinitions(diagram.mermaidCode).find((item) => item.id === nodeId) : null;
+  return node ? (plainLabelLines(node.label)[0] || nodeId) : '';
+}
+
+const viewerApi = {
+  ui: UI,
+  elements,
+  diagrams: () => state.diagrams,
+  activeDiagram: () => state.diagrams.find((diagram) => diagram.id === state.activeId) || null,
+  isOverview: (diagram) => isOverviewDiagram(diagram),
+  nodeTitle,
+  /** 지금 선택된 단계 { diagramId, nodeId } 또는 null */
+  currentStep: () => (state.trace && state.trace.diagramId === state.activeId && state.trace.current()
+    ? { diagramId: state.trace.diagramId, nodeId: state.trace.current() } : null),
+  /** 흐름을 열고 노드가 있으면 그 단계를 선택해 화면 가운데로 가져온다. */
+  async goTo(diagramId, nodeId) {
+    if (state.activeId !== diagramId) {
+      await showDiagram(diagramId, { reveal: true });
+    } else {
+      revealDiagramPanel();
+    }
+    if (nodeId && state.trace && state.trace.diagramId === diagramId && state.trace.has(nodeId)) {
+      state.trace.select(nodeId, { move: true });
+    }
+  },
+  setStepAsk(handler) {
+    state.stepAsk = typeof handler === 'function' ? handler : null;
+    if (state.trace) state.trace.refresh();
+  },
+};
+
 applyUiConfig();
 loadDiagrams();
+
+if (window.FLOW_VIEWER_ASK && !Array.isArray(window.FLOW_VIEWER_EMBEDDED_DIAGRAMS)) {
+  import('./ask-panel.mjs')
+    .then((module) => module.initAsk(viewerApi, window.FLOW_VIEWER_ASK))
+    .catch((error) => console.warn('질문창을 불러오지 못했습니다:', error));
+}

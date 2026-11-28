@@ -852,6 +852,395 @@ button:focus-visible,
   }
 }
 
+/*
+ * 클로드에게 묻기 패널: 단계 설명 기둥과 같은 칸에 번갈아 뜬다(열려 있으면 설명 기둥은 잠시 숨는다).
+ * 표면은 설명 기둥과 같다 — 카드·그림자 없이 선으로만 구획하고, 강조색은 이동한 위치 표시에만 쓴다.
+ */
+.ask-panel [hidden],
+.ask-panel[hidden] { display: none !important; }
+
+.diagram-stage.has-ask > .step-explain { display: none; }
+
+.ask-panel {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  /* 화면 위에 붙어 있는 따라가기 줄 아래로 스크롤해 맞춘다. */
+  scroll-margin-top: calc(var(--flow-trace-h, 0px) + 8px);
+  margin-bottom: 16px;
+  padding: 4px 0 8px;
+  color: var(--fg-primary);
+  font-size: 13px;
+}
+
+.ask-panel__head {
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.ask-panel__title-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ask-panel__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+}
+
+.ask-panel__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+}
+
+.ask-panel__source {
+  margin: 4px 0 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+/* 소스 없이 다이어그램만 보고 답하는 상태는 답의 근거가 달라지므로 본문 색으로 분명히 보인다. */
+.ask-panel__source.is-notice {
+  color: var(--fg-primary);
+  font-weight: 500;
+}
+
+.ask-log {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.ask-turn {
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.ask-turn__context {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ask-turn__q {
+  margin: 0;
+  font-weight: 500;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.ask-turn__progress {
+  margin: 10px 0 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ask-turn__answer {
+  margin-top: 10px;
+  line-height: 1.65;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.ask-turn__answer > p {
+  margin: 0 0 8px;
+}
+
+.ask-md__heading {
+  font-weight: 580;
+}
+
+.ask-md__list {
+  margin: 0 0 8px;
+  padding-left: 18px;
+}
+
+.ask-md__list > li + li {
+  margin-top: 2px;
+}
+
+.ask-md__code {
+  padding: 0 4px;
+  border-radius: 4px;
+  background: var(--bg-secondary);
+  font-family: var(--mono);
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.ask-md__pre {
+  margin: 0 0 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-secondary);
+  font-family: var(--mono);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.ask-refs__title {
+  margin: 14px 0 6px;
+  color: var(--fg-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ask-refs {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ask-ref {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+}
+
+.ask-ref__button {
+  max-width: 100%;
+  height: auto;
+  min-height: 30px;
+  padding: 5px 12px;
+  line-height: 1.45;
+  text-align: left;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+/* 방금 이동한 위치: 캔버스의 현재 단계 테두리와 같은 강조색으로 짝을 맞춘다. */
+.ask-ref__button[aria-current="true"] {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.ask-ref__note,
+.ask-ref__missing {
+  padding-left: 12px;
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ask-ref__note { color: var(--fg-muted); }
+
+.ask-ref__missing {
+  margin: 10px 0 0;
+  padding-left: 0;
+  color: var(--fg-dim);
+}
+
+.ask-context__label {
+  flex: 0 0 auto;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+
+.ask-turn__meta {
+  margin: 10px 0 0;
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+
+.ask-turn__error {
+  margin: 10px 0 0;
+  color: var(--danger);
+  font-size: 12px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.ask-guide {
+  padding: 14px 0;
+  line-height: 1.6;
+}
+
+.ask-guide__title {
+  display: block;
+  font-size: 13px;
+  font-weight: 580;
+}
+
+.ask-guide__lead,
+.ask-guide__detail {
+  margin: 4px 0 0;
+  color: var(--fg-muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.ask-guide__steps {
+  margin: 10px 0 0;
+  padding-left: 18px;
+}
+
+.ask-guide__retry {
+  margin-top: 12px;
+}
+
+.ask-composer {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+}
+
+.ask-context {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  gap: 4px;
+  max-width: 100%;
+  padding: 2px 2px 2px 10px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-pill);
+  color: var(--fg-muted);
+  font-size: 12px;
+}
+
+.ask-context__text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ask-context__clear {
+  flex: 0 0 auto;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--fg-muted);
+  background: transparent;
+  cursor: pointer;
+  font-size: 14px;
+  line-height: 1;
+}
+
+.ask-context__clear:hover {
+  color: var(--fg-primary);
+  background: var(--bg-secondary);
+}
+
+.ask-input {
+  width: 100%;
+  min-height: 68px;
+  max-height: 220px;
+  padding: 10px 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  color: var(--fg-primary);
+  background: var(--bg-primary);
+  font: inherit;
+  font-size: 13px;
+  line-height: 1.5;
+  resize: vertical;
+}
+
+.ask-input::placeholder {
+  color: var(--fg-muted);
+}
+
+.ask-input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.ask-composer__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ask-composer__hint {
+  color: var(--fg-dim);
+  font-size: 11px;
+}
+
+/* 보내기는 이 패널의 주 행동이라 셸의 Primary 버튼(고대비 pill)을 쓴다. 실행 중에는 같은 자리가 멈추기가 된다. */
+.ask-send {
+  flex: 0 0 auto;
+  height: 32px;
+  padding: 0 16px;
+  border: 1px solid var(--fg-primary);
+  border-radius: var(--radius-pill);
+  color: var(--bg-primary);
+  background: var(--fg-primary);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.ask-send.is-stop {
+  border-color: var(--border-strong);
+  color: var(--fg-primary);
+  background: transparent;
+}
+
+.ask-toggle[aria-pressed="true"] {
+  border-color: var(--fg-primary);
+  color: var(--fg-primary);
+  background: var(--bg-secondary);
+}
+
+.step-explain__ask {
+  margin-top: 18px;
+}
+
+@media (max-width: 1179px) {
+  /* 좁은 화면에서는 따라가기 줄 아래 문서 순서에 놓이므로, 긴 대화가 캔버스를 너무 밀어내지 않게 기록만 스크롤한다. */
+  .ask-log {
+    max-height: 60vh;
+  }
+}
+
+@media (min-width: 1180px) {
+  .diagram-stage.has-ask {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 380px);
+    gap: 28px;
+    align-items: start;
+  }
+
+  .diagram-stage.has-ask > .diagram-viewport {
+    grid-column: 1;
+    grid-row: 1;
+  }
+
+  .diagram-stage.has-ask > .ask-panel {
+    position: sticky;
+    top: calc(var(--flow-trace-h, 0px) + 12px);
+    grid-column: 2;
+    grid-row: 1;
+    max-height: calc(100dvh - var(--flow-trace-h, 0px) - 24px);
+    margin-bottom: 0;
+    padding: 4px 0 4px 24px;
+    border-left: 1px solid var(--border);
+  }
+
+  .diagram-stage.has-ask > .ask-panel .ask-log {
+    flex: 1 1 auto;
+  }
+}
+
 .diagram-error {
   margin-bottom: 20px;
   padding: 16px 18px;
