@@ -25,6 +25,18 @@ DIAGRAM_SOURCE=/path/to/project/diagrams.md node server.js
 3. AI가 생성한 `diagrams.md`를 `DIAGRAM_SOURCE`로 지정합니다.
 4. 뷰어를 실행합니다.
 
+### 이미 만든 `diagrams.md`에 단계 설명을 추가하는 경우
+
+예전에 만든 다이어그램에는 단계 설명(`steps` 블록)이 없어서, 뷰어를 업데이트해도 설명 칸이 보이지 않습니다. 프로젝트 소스를 읽을 수 있는 AI에게 아래 요청을 그대로 붙여 넣으면 그림은 그대로 두고 설명만 추가합니다.
+
+```text
+Project Flow Viewer 저장소의 prompts/generate-diagrams.md 중 「단계 설명」 절을 읽고,
+<내 diagrams.md 경로>의 상세 섹션마다 mermaid 블록 뒤에 steps 블록을 추가해 줘.
+mermaid 그림과 다른 섹션은 바꾸지 말고, 프로젝트 소스 <소스 폴더 경로>를 읽고 확인한 내용만 써 줘.
+```
+
+추가한 뒤 뷰어를 다시 열면 단계를 누를 때 설명이 함께 보입니다. 설명의 노드 ID가 그림과 안 맞거나 JSON이 깨지면 그 흐름 화면과 서버 출력에 문제가 표시됩니다.
+
 Codex·Claude처럼 `SKILL.md` 형식의 스킬을 지원하는 환경에서는 `skills/project-flow-diagrams`를 설치하거나 직접 지정할 수 있습니다. 스킬을 지원하지 않는 환경에서는 공통 프롬프트만 사용하면 됩니다.
 
 AI 서비스에 소스를 제공할 때는 조직의 코드·개인정보·기밀정보 반출 정책을 먼저 확인하세요. 뷰어 자체는 AI나 외부 API를 호출하지 않습니다.
