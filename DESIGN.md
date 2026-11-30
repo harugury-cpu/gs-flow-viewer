@@ -86,7 +86,7 @@
 ### Grid
 
 - 데스크톱 셸: 사이드바 300px + 유동 메인 컬럼
-- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소, 1180px 이상에서 단계 설명이 있는 흐름(또는 질문 패널을 연 화면)은 캔버스 + 오른쪽 기둥 2열
+- Breakpoint: 960px에서 사이드바가 메인 위로 이동, 720px에서 여백 축소, 1180px 이상에서 단계 설명이 있는 흐름은 캔버스 + 오른쪽 기둥 2열
 - 섹션 위/아래 여백은 넉넉하게(28~40px), 섹션 간 배경 변화 없이 `border-top` 하나로 끝낸다.
 
 ## 5. Components
@@ -100,7 +100,7 @@
 
 ### Diagram canvas
 
-- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + aside.ask-panel? + div.diagram-viewport) + div.title-block` (`ask-panel`과 여는 아이콘 `body > button.ask-fab`은 질문창이 켜진 서버 화면에서만 생긴다)
+- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + div.diagram-viewport) + div.title-block`. 질문창이 켜진 서버 화면에서만 `body` 끝에 떠 있는 `section.ask-panel`(창)과 `button.ask-launcher`(여는 버튼)가 붙는다.
 - **뷰포트**: `--bg-secondary` 카드 표면, `--radius-md`(12px) 라운드. 장식적 그리드·코너마크 없음 — X Business 원칙(컬러 최소화, 여백의 힘)에 따라 절제.
 - **title block**: 그리드 셀 대신 얇은 `border-top` + 인라인 label:value 행. `app.js`의 `setTitleBlock()`이 `showDiagram`/`renderDiagram` 타이밍에 값을 채운다.
 - **접근성**: heading hierarchy, 오류는 상태 리전, 드릴다운 노드는 키보드 포커스 가능한 버튼.
@@ -120,18 +120,18 @@
 - **문구 설정**: `ui.stepWhatTitle` · `ui.stepRecordsTitle` · `ui.stepCodeTitle` · `ui.stepMissing` · `ui.stepsHint` · `ui.stepsNoticeTitle`. 설정 파일에 없으면 `app.js` 기본값.
 - **원본 문제 안내** (`#stepsNotice`): steps 블록이 깨졌거나 노드와 안 맞는 키가 있으면 따라가기 줄 아래에 `.diagram-error` 모양(`--danger` 글자 + `--danger-soft` 면)으로 문제 목록을 둔다. 그림과 맞는 설명은 그대로 보이고, 사이드바 상태 줄에 "단계 설명 문제 N곳"이 붙는다.
 
-### 클로드에게 묻기 패널 (`aside.ask-panel`)
+### 클로드에게 묻기 (`button.ask-launcher` + `section.ask-panel`)
 
 판단: 보고 있는 흐름·단계에서 그림과 설명으로 안 풀리는 의문을 묻고, 답이 가리키는 단계가 정말 그런지 그림에서 바로 대조한다. 그림이 주인이고, 답은 그림으로 데려가는 길잡이다.
 
-- **언제 생기나**: 뷰어 서버가 이 컴퓨터 주소로 준 화면(`window.FLOW_VIEWER_ASK` 토큰)에서만 `public/ask-panel.mjs`가 헤더 버튼과 패널을 만든다. 내보낸 HTML·`FLOW_ASK=off`에는 없다. 만든 요소에는 `data-export="omit"`을 붙여 내보내기에서 뺀다.
-- **진입점**: 화면 오른쪽 위에 떠 있는 원형 아이콘 `button.ask-fab` — 헤더 동작(테마·내보내기)과 섞이면 다른 설정 버튼처럼 읽혀 기능이 안 보였으므로, 채팅·QA 위젯처럼 따로 띄운다. `position: fixed`, 위·오른쪽 16px, 40px 원, 셸 Primary(`--fg-primary` 면 + `--bg-primary` 아이콘)라 그림자 없이도 배경·캔버스 위에서 구분된다(다크에서는 밝은 원). 아이콘은 말풍선 + 안쪽으로 휜 네 갈래 반짝임(✦, 직선 변이면 작은 크기에서 +로 읽힌다), 열려 있으면 같은 자리가 ×(`aria-pressed=true`, 이름 `질문창 닫기`). 이름은 마우스를 올리거나 키보드 초점이 가면 왼쪽에 뜨는 pill 말풍선(12px/500, 같은 Primary 면)으로 보인다. 지금 흐름을 맥락으로 붙인다. 단계 설명 끝 `이 단계 물어보기`(action-button) — 흐름·노드·단계 설명을 맥락으로 붙인다.
-- **아이콘 자리 비켜 서기**: 아이콘이 위·오른쪽 끝에서 차지하는 거리 `--ask-fab-reach`(16 + 40 + 8 = 64px). 본문 오른쪽 여백(`clamp(32px, 5vw, 72px)`, 720px 이하 20px)이 이보다 좁으면 위에 붙는 따라가기 줄이 모자란 만큼 `padding-right`를 둔다. 1180px 미만에서 패널로 스크롤할 때 패널 머리(새 대화·닫기)는 따라가기 줄과 아이콘 중 더 아래쪽 밑에 맞춘다(`scroll-margin-top`). 패널을 열 때 머리가 그 띠 안에 걸려 있으면 `nearest` 대신 `start`로 스크롤한다 — `nearest`는 요소가 화면 안이면 `scroll-margin`을 무시해, 고정된 줄 뒤에 가려진 채로 열린다. 흘러가는 본문이 아이콘 밑을 지나가는 것은 떠 있는 버튼의 정상 동작이다.
-- **배치**: 단계 설명 기둥과 같은 칸을 번갈아 쓴다. 1180px 이상은 `.diagram-stage.has-ask`가 설명 기둥과 같은 2열 그리드(`minmax(0,1fr) clamp(280px, 26vw, 380px)`)를 만들고 패널이 오른쪽 칸에 sticky로 선다. 열려 있는 동안 설명 기둥은 숨고, 닫기 버튼 이름이 `단계 설명 보기`가 되어 닫으면 무엇이 돌아오는지 알린다. 좁은 화면은 따라가기 줄 바로 아래 문서 순서에 놓이고 기록만 `60vh`까지 스크롤한다. 캔버스 위에 겹치지 않으므로 현재 단계 노드를 가리지 않는다.
+- **언제 생기나**: 뷰어 서버가 이 컴퓨터 주소로 준 화면(`window.FLOW_VIEWER_ASK` 토큰)에서만 `public/ask-panel.mjs`가 여는 버튼과 창을 만든다. 내보낸 HTML·`FLOW_ASK=off`에는 없다. 만든 요소에는 `data-export="omit"`을 붙여 내보내기에서 뺀다.
+- **진입점**: 화면 오른쪽 아래에 떠 있는 주황색 pill 버튼 `✦ 클로드에게 묻기`(채팅 상담 버튼 자리). 헤더 동작(테마·내보내기) 옆에 두면 설정 버튼처럼 읽혀 기능이 안 보였고, 위에 두면 누른 곳과 창이 열리는 곳이 떨어졌다 — 그래서 버튼과 창을 한 자리(오른쪽 아래)에 붙인다. `position: fixed`, 오른쪽·아래 16px(720px 이하 12px), 높이 44px, 14px/580 흰 글자, 면 `--ask-orange` `#c2410c`(흰 글자 대비 5.2:1), 마우스 올림·열림은 `--ask-orange-strong` `#9a3412`, 같은 색 옅은 그림자. 주황은 이 버튼에만 쓴다(셸 강조색 파랑과 역할이 다름). 누르면 지금 흐름을 맥락으로 붙여 창을 열고, 열려 있으면 다시 눌러 닫는다(`aria-pressed`). 단계 설명 끝 `이 단계 물어보기`(action-button) — 흐름·노드·단계 설명을 맥락으로 붙여 같은 창을 연다.
+- **버튼 자리 비켜 서기**: 버튼이 아래·오른쪽 끝에서 차지하는 거리 `--ask-launcher-reach`(16 + 44 + 8 = 68px). 본문(`.main-content`)은 그만큼 아래를 비워 페이지 끝 내용도 버튼 위로 올려 볼 수 있고, 1180px 이상에서 스티키 단계 설명 기둥의 최대 높이는 버튼 자리 위에서 끝난다. 흘러가는 본문이 버튼 밑을 지나가는 것은 떠 있는 버튼의 정상 동작이다.
+- **창 배치**: 버튼 바로 위(8px 틈)에서 오른쪽 끝을 맞춰 위로 펼쳐진다(`bottom: --ask-launcher-reach`). 너비 `min(460px, 100vw - 32px)`, 높이는 내용만큼 늘다가 `min(720px, 100dvh - 68px - 16px)`에서 멈추고 기록만 창 안에서 스크롤한다(720px 상한은 보통 화면에서 오른쪽 위 헤더 버튼을 덮지 않게). 머리와 입력칸은 늘 보인다. 창은 본문 위에 뜨는 유일한 층이라 `--bg-primary` 면 + `--border-strong` 보더 + `--radius-md` + 옅은 그림자로 뒤의 그림과 떼어 놓는다(§7 예외). 열 때 200ms로 아래에서 살짝 떠오른다. 페이지를 움직이지 않고 입력칸에 초점을 둔다. Esc·창의 `닫기`·버튼으로 닫고, 닫으면 초점은 버튼으로 돌아간다. 단계 설명 기둥은 그대로 두고 창이 그 위에 뜬다. 관련 위치로 이동해도 창은 열린 채라 답을 읽으며 여러 위치를 오갈 수 있다(넓은 화면에서 창은 오른쪽 기둥 자리 위에 떠서 캔버스의 현재 단계를 가리지 않는다).
 - **머리**: 제목(15px/580) + `새 대화`·`닫기` 텍스트 버튼 + 읽는 곳 한 줄(12px `--fg-muted`, 경로는 title). 소스 없이 다이어그램만 보고 답하는 상태는 답의 근거가 달라지므로 본문색 500으로 분명히 보인다.
 - **기록**: 질문마다 `border-bottom` 한 줄로 구분(카드 없음). 맥락(12px muted) → 질문(13px/500) → 진행 줄(12px muted, "○○ 읽는 중 · N초") → 답(13px, 줄간 1.65) → `관련 위치 — 누르면 그림에서 그 단계로 이동`(12px muted 소제목 + action-button pill, 아래 12px muted 메모) → 메타(11px `--fg-dim`, 읽은 파일 수·초). 흐름도에서 찾지 못한 위치는 버튼 목록 뒤에 한 줄로 모아 `--fg-dim` 글자로 이유와 함께 적는다("답에 나온 위치 중 N곳(…)은 이 흐름도에 없어 버튼을 만들지 않았습니다"). 노드만 못 찾은 위치는 흐름 이름만 단 버튼이 된다. 방금 이동한 위치 버튼은 `--accent` 테두리·글자 — 캔버스의 현재 단계 테두리와 짝.
 - **답 글**: 텍스트 노드로만 그린다(innerHTML 없음). 문단·목록·`code`(mono 12px, `--bg-secondary`)·굵게·코드 블록만.
-- **입력**: 맥락 칩(pill 보더, 앞에 11px dim `함께 보냄`, 내용은 `○○ 흐름 › ○○ 단계 + 적어 둔 설명`, ×로 빼기) + textarea(13px, `--radius-sm`, focus는 accent 2px 외곽선) + 힌트(11px dim) + `보내기`(Primary pill: `--fg-primary` 면 + `--bg-primary` 글자). 실행 중에는 같은 자리가 `멈추기`(ghost pill). 질문을 보내거나 답이 오면 그 질문이 기록 맨 위에 오고 입력칸이 화면 안에 있게 스크롤한다(`scroll-margin-top`으로 sticky 따라가기 줄 아래에 맞춤).
+- **입력**: 맥락 칩(pill 보더, 앞에 11px dim `함께 보냄`, 내용은 `○○ 흐름 › ○○ 단계 + 적어 둔 설명`, ×로 빼기) + textarea(13px, `--radius-sm`, focus는 accent 2px 외곽선) + 힌트(11px dim) + `보내기`(Primary pill: `--fg-primary` 면 + `--bg-primary` 글자). 실행 중에는 같은 자리가 `멈추기`(ghost pill). 질문을 보내거나 답이 오면 그 질문이 기록 맨 위에 오도록 창 안 기록만 스크롤한다.
 - **막혔을 때**: CLI 없음·로그인 필요·업데이트 필요는 입력칸 대신 안내(굵은 제목 → "질문창을 쓰려면 아래가 필요합니다" → 번호 목록, 명령어는 code → `다시 확인`). 질문 중 실패는 그 질문 아래 `--danger` 한국어 요약 한 줄 + CLI 원문을 11px dim으로 한 번.
 - **강조색**: 이동한 위치 표시와 입력 focus에만. 실패는 `--danger` 글자만(면 없음).
 
@@ -166,7 +166,7 @@
 
 ## 7. Depth & Surface
 
-- 그림자 없음 — X Business 원칙(라인으로 구분, 배경색·그림자 최소화)에 따라 보더와 배경 틴트만으로 위계를 만든다.
+- 그림자 없음 — X Business 원칙(라인으로 구분, 배경색·그림자 최소화)에 따라 보더와 배경 틴트만으로 위계를 만든다. 예외는 본문 위에 떠 있는 층 하나 — 클로드에게 묻기 버튼과 창만 옅은 그림자로 뒤의 그림과 떼어 놓는다.
 - Control radius: `--radius-pill`(버튼/칩), `--radius-md` 12px(카드형 표면), `--radius-sm` 8px(네비 아이템 hover 배경).
 
 ## 8. Accessibility Constraints & Accepted Debt

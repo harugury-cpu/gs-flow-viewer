@@ -853,24 +853,49 @@ button:focus-visible,
 }
 
 /*
- * 클로드에게 묻기 패널: 단계 설명 기둥과 같은 칸에 번갈아 뜬다(열려 있으면 설명 기둥은 잠시 숨는다).
- * 표면은 설명 기둥과 같다 — 카드·그림자 없이 선으로만 구획하고, 강조색은 이동한 위치 표시에만 쓴다.
+ * 클로드에게 묻기: 화면 오른쪽 아래의 주황색 「클로드에게 묻기」 버튼과, 그 바로 위에서 위로 펼쳐지는 창.
+ * 버튼과 창이 한 자리에 붙어 있어 누른 곳에서 창이 열린다. 둘 다 스크롤해도 같은 자리에 있다.
+ * 창은 본문 위에 뜨는 유일한 층이라 카드 면(--bg-primary + 보더)과 옅은 그림자로 뒤의 그림과 떼어 놓는다.
+ * 주황은 여는 버튼에만, 파랑 강조색은 이동한 위치 표시·입력 focus에만 쓴다.
  */
+:root {
+  --ask-orange: #c2410c;        /* 흰 글자 대비 5.2:1 */
+  --ask-orange-strong: #9a3412; /* 마우스 올림·열림 */
+  --ask-inset: 16px;
+  --ask-launcher-h: 44px;
+  /* 화면 아래·오른쪽 끝에서 버튼이 차지하는 거리(띄움 + 높이 + 8px 틈). 창과 다른 고정 요소가 이만큼 비켜 선다. */
+  --ask-launcher-reach: calc(var(--ask-inset) + var(--ask-launcher-h) + 8px);
+}
+
 .ask-panel [hidden],
 .ask-panel[hidden] { display: none !important; }
 
-.diagram-stage.has-ask > .step-explain { display: none; }
-
 .ask-panel {
+  position: fixed;
+  right: var(--ask-inset);
+  bottom: var(--ask-launcher-reach);
+  z-index: 30;
   display: flex;
   flex-direction: column;
-  min-width: 0;
-  /* 화면 위에 붙어 있는 따라가기 줄 아래로 스크롤해 맞춘다. */
-  scroll-margin-top: calc(var(--flow-trace-h, 0px) + 8px);
-  margin-bottom: 16px;
-  padding: 4px 0 8px;
+  width: min(460px, calc(100vw - 2 * var(--ask-inset)));
+  /* 긴 답은 창 안에서 스크롤한다. 720px에서 멈춰, 보통 화면에서 오른쪽 위 헤더 버튼(테마·내보내기)을 덮지 않는다. */
+  max-height: min(720px, calc(100dvh - var(--ask-launcher-reach) - var(--ask-inset)));
+  padding: 16px 20px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-md);
   color: var(--fg-primary);
+  background: var(--bg-primary);
+  box-shadow: 0 12px 40px rgba(13, 13, 15, 0.14), 0 2px 8px rgba(13, 13, 15, 0.06);
   font-size: 13px;
+  transform-origin: bottom right;
+  animation: ask-open 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@keyframes ask-open {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
 }
 
 .ask-panel__head {
@@ -914,6 +939,7 @@ button:focus-visible,
 }
 
 .ask-log {
+  flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1195,148 +1221,79 @@ button:focus-visible,
   background: transparent;
 }
 
-/*
- * 질문창 여는 버튼: 헤더 동작과 따로, 화면 오른쪽 위 본문 여백 안에 떠 있는 원형 아이콘.
- * 셸의 Primary(고대비 면)라 그림자 없이도 캔버스·배경 위에서 구분된다. 열려 있으면 같은 자리가 ×(닫기)가 된다.
- * 이름은 마우스를 올리거나 키보드로 가면 왼쪽에 뜨는 말풍선으로 보인다.
- */
-:root {
-  --ask-fab-size: 40px;
-  --ask-fab-inset: 16px;
-  /* 화면 위·오른쪽 끝에서 아이콘이 차지하는 거리(띄움 + 크기 + 8px 틈). 다른 고정 요소가 이만큼 비켜 선다. */
-  --ask-fab-reach: calc(var(--ask-fab-inset) + var(--ask-fab-size) + 8px);
-}
-
-.ask-fab {
+.ask-launcher {
   position: fixed;
-  top: var(--ask-fab-inset);
-  right: var(--ask-fab-inset);
-  z-index: 30;
-  display: grid;
-  place-items: center;
-  width: var(--ask-fab-size);
-  height: var(--ask-fab-size);
-  padding: 0;
+  right: var(--ask-inset);
+  bottom: var(--ask-inset);
+  z-index: 31;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--ask-launcher-h);
+  padding: 0 20px 0 16px;
   border: 0;
   border-radius: var(--radius-pill);
-  color: var(--bg-primary);
-  background: var(--fg-primary);
+  color: #fff;
+  background: var(--ask-orange);
+  box-shadow: 0 6px 20px rgba(194, 65, 12, 0.28);
   cursor: pointer;
-  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 580;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  transition: background-color 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 160ms cubic-bezier(0.23, 1, 0.32, 1);
 }
 
-.ask-fab:hover { transform: scale(1.06); }
+.ask-launcher:hover,
+.ask-launcher[aria-pressed="true"] {
+  background: var(--ask-orange-strong);
+}
 
-.ask-fab:focus-visible {
-  outline: 2px solid var(--accent);
+.ask-launcher:active { transform: scale(0.97); }
+
+.ask-launcher:focus-visible {
+  outline: 2px solid var(--fg-primary);
   outline-offset: 2px;
 }
 
-.ask-fab__icon {
-  grid-area: 1 / 1;
-  width: 20px;
-  height: 20px;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.7;
-  stroke-linecap: round;
-  stroke-linejoin: round;
+.ask-launcher__icon {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  fill: currentColor;
 }
 
-.ask-fab__icon--ask path + path { fill: currentColor; stroke: none; }
-.ask-fab__icon--close,
-.ask-fab[aria-pressed="true"] .ask-fab__icon--ask { display: none; }
-.ask-fab[aria-pressed="true"] .ask-fab__icon--close { display: block; }
-
-.ask-fab__label {
-  position: absolute;
-  top: 50%;
-  right: calc(100% + 8px);
-  padding: 5px 10px;
-  border-radius: var(--radius-pill);
-  color: var(--bg-primary);
-  background: var(--fg-primary);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  opacity: 0;
-  pointer-events: none;
-  transform: translate(4px, -50%);
-  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
-}
-
-.ask-fab:hover .ask-fab__label,
-.ask-fab:focus-visible .ask-fab__label {
-  opacity: 1;
-  transform: translate(0, -50%);
-}
-
-/* 본문 오른쪽 여백이 아이콘 자리보다 좁으면, 위에 붙는 따라가기 줄이 그만큼 오른쪽을 비운다. */
-body:has(> .ask-fab) .flow-trace {
-  padding-right: max(0px, calc(var(--ask-fab-reach) - clamp(32px, 5vw, 72px)));
-}
-
-/* 패널이 본문 폭 전체를 쓰는 화면(1180px 미만)에서는 패널 머리 오른쪽의 새 대화·닫기가 아이콘 바로 밑에 온다.
-   패널로 스크롤할 때 머리를 따라가기 줄과 아이콘 중 더 아래쪽 밑에 맞춘다. 넓은 화면은 패널이 오른쪽 여백 안쪽이라 그대로. */
-@media (max-width: 1179px) {
-  body:has(> .ask-fab) .ask-panel {
-    scroll-margin-top: max(calc(var(--flow-trace-h, 0px) + 8px), var(--ask-fab-reach));
-  }
-}
-
-@media (max-width: 720px) {
-  body:has(> .ask-fab) .flow-trace {
-    padding-right: calc(var(--ask-fab-reach) - 20px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ask-fab,
-  .ask-fab__label {
-    transition: none;
-  }
-
-  .ask-fab:hover { transform: none; }
+/* 페이지 맨 끝 내용도 버튼 위로 올려 볼 수 있게 버튼 자리만큼 아래를 비운다. */
+body:has(> .ask-launcher) .main-content {
+  padding-bottom: var(--ask-launcher-reach);
 }
 
 .step-explain__ask {
   margin-top: 18px;
 }
 
-@media (max-width: 1179px) {
-  /* 좁은 화면에서는 따라가기 줄 아래 문서 순서에 놓이므로, 긴 대화가 캔버스를 너무 밀어내지 않게 기록만 스크롤한다. */
-  .ask-log {
-    max-height: 60vh;
+@media (min-width: 1180px) {
+  /* 오른쪽에 붙어 있는 단계 설명 기둥은 버튼 자리 위에서 끝난다(긴 설명의 끝줄이 버튼에 가리지 않게). */
+  body:has(> .ask-launcher) .diagram-stage.has-steps > .step-explain {
+    max-height: calc(100dvh - var(--flow-trace-h, 0px) - 24px - var(--ask-launcher-reach));
   }
 }
 
-@media (min-width: 1180px) {
-  .diagram-stage.has-ask {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) clamp(280px, 26vw, 380px);
-    gap: 28px;
-    align-items: start;
+@media (max-width: 720px) {
+  :root {
+    --ask-inset: 12px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-panel { animation: none; }
+
+  .ask-launcher {
+    transition: none;
   }
 
-  .diagram-stage.has-ask > .diagram-viewport {
-    grid-column: 1;
-    grid-row: 1;
-  }
-
-  .diagram-stage.has-ask > .ask-panel {
-    position: sticky;
-    top: calc(var(--flow-trace-h, 0px) + 12px);
-    grid-column: 2;
-    grid-row: 1;
-    max-height: calc(100dvh - var(--flow-trace-h, 0px) - 24px);
-    margin-bottom: 0;
-    padding: 4px 0 4px 24px;
-    border-left: 1px solid var(--border);
-  }
-
-  .diagram-stage.has-ask > .ask-panel .ask-log {
-    flex: 1 1 auto;
-  }
+  .ask-launcher:active { transform: none; }
 }
 
 .diagram-error {

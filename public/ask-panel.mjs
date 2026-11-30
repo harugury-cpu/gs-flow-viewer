@@ -2,8 +2,8 @@
  *
  * 뷰어 서버가 이 컴퓨터 주소로 준 화면에서만 app.js가 이 파일을 불러온다(window.FLOW_VIEWER_ASK의 토큰).
  * 질문을 서버(/api/ask)로 보내면 서버가 실행한 사람의 Claude Code로 답을 받아 온다.
- * - 여는 버튼은 화면 오른쪽 위에 떠 있는 아이콘이다(헤더의 테마·내보내기 버튼과 따로).
- * - 패널은 단계 설명 기둥과 같은 칸(넓은 화면은 캔버스 오른쪽, 좁은 화면은 따라가기 줄 아래)에 번갈아 뜬다.
+ * - 여는 버튼은 화면 오른쪽 아래에 떠 있는 주황색 「클로드에게 묻기」 버튼이고, 창은 그 바로 위에서 위로 펼쳐진다.
+ *   (채팅 상담 창처럼 버튼과 창이 한 자리에 붙어 있다. 스크롤해도 같은 자리.)
  * - 답의 「관련 위치」는 실제 흐름도와 대조한 뒤에만 이동 버튼이 되고, 못 찾은 위치는 글자로만 남긴다.
  * - 답 글은 텍스트 노드로만 그린다(innerHTML 없음). 문단·목록·`code`·**굵게**·코드 블록만 표시한다.
  * - 만든 요소에는 data-export="omit"을 붙여 HTML 내보내기에서 빠지게 한다.
@@ -57,23 +57,16 @@ function el(tag, className, text) {
   return node;
 }
 
-/** 떠 있는 버튼 아이콘(말풍선 + 반짝임 / 닫기 ×). 글자색(currentColor)을 따라 테마가 바뀌어도 맞는다. */
-function fabIcon(kind) {
+/** 버튼 글자 앞 반짝임(✦). 변을 안쪽으로 휜 네 갈래라 작은 크기에서도 +로 읽히지 않는다. 글자색을 따른다. */
+function sparkIcon() {
   const ns = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(ns, 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
-  svg.setAttribute('class', `ask-fab__icon ask-fab__icon--${kind}`);
-  const paths = kind === 'close'
-    ? ['M7 7l10 10', 'M17 7L7 17']
-    : ['M5.5 4.5h13a2 2 0 0 1 2 2v8.5a2 2 0 0 1-2 2H12l-4.5 3.5v-3.5h-2a2 2 0 0 1-2-2V6.5a2 2 0 0 1 2-2z',
-      // 변을 안쪽으로 휜 네 갈래 반짝임(✦) — 직선 변이면 작은 크기에서 +로 읽힌다.
-      'M12 6.5Q12.45 10.3 16.25 10.75Q12.45 11.2 12 15Q11.55 11.2 7.75 10.75Q11.55 10.3 12 6.5Z'];
-  paths.forEach((d) => {
-    const path = document.createElementNS(ns, 'path');
-    path.setAttribute('d', d);
-    svg.append(path);
-  });
+  svg.setAttribute('class', 'ask-launcher__icon');
+  const path = document.createElementNS(ns, 'path');
+  path.setAttribute('d', 'M12 2.5Q13 11 21.5 12Q13 13 12 21.5Q11 13 2.5 12Q11 11 12 2.5Z');
+  svg.append(path);
   return svg;
 }
 
@@ -214,9 +207,7 @@ async function readEvents(body, onEvent) {
 
 export function initAsk(api, config) {
   const token = config && config.token;
-  const stage = api.elements.diagramStage;
-  const viewport = document.querySelector('#diagramViewport');
-  if (!token || !stage || !viewport) return;
+  if (!token) return;
 
   const state = {
     open: false,
@@ -228,23 +219,20 @@ export function initAsk(api, config) {
   };
 
   /* ——— 요소 만들기 ———
-   * 여는 버튼은 헤더 동작(테마·내보내기)과 섞이지 않게 화면 오른쪽 위에 따로 떠 있는 아이콘으로 둔다.
-   * 스크롤해도 같은 자리에 있고, 열려 있으면 같은 자리가 닫기(×)가 된다.
+   * 버튼과 창은 화면 오른쪽 아래 한 자리에 붙어 있다. 버튼을 누르면 창이 버튼 바로 위에서 열린다.
    */
-  const toggle = el('button', 'ask-fab');
+  const toggle = el('button', 'ask-launcher');
   toggle.type = 'button';
   toggle.dataset.export = 'omit';
   toggle.setAttribute('aria-pressed', 'false');
   toggle.setAttribute('aria-controls', 'askPanel');
-  const fabLabel = el('span', 'ask-fab__label', TITLE);
-  fabLabel.setAttribute('aria-hidden', 'true');
-  toggle.append(fabIcon('ask'), fabIcon('close'), fabLabel);
-  document.body.append(toggle);
+  toggle.append(sparkIcon(), el('span', 'ask-launcher__text', TITLE));
 
-  const panel = el('aside', 'ask-panel');
+  const panel = el('section', 'ask-panel');
   panel.id = 'askPanel';
   panel.hidden = true;
   panel.dataset.export = 'omit';
+  panel.setAttribute('role', 'dialog');
   panel.setAttribute('aria-label', TITLE);
 
   const head = el('div', 'ask-panel__head');
@@ -283,7 +271,7 @@ export function initAsk(api, config) {
   form.append(contextChip, input, composerRow);
 
   panel.append(head, log, guide, form);
-  stage.insertBefore(panel, viewport);
+  document.body.append(panel, toggle);
 
   /* ——— 맥락(질문에 함께 넣을 흐름·단계) ——— */
   function diagramName(diagram) {
@@ -327,14 +315,8 @@ export function initAsk(api, config) {
 
   /* ——— 열고 닫기 ——— */
   function syncLayout() {
-    stage.classList.toggle('has-ask', state.open);
     panel.hidden = !state.open;
     toggle.setAttribute('aria-pressed', String(state.open));
-    const fabName = state.open ? '질문창 닫기' : TITLE;
-    toggle.setAttribute('aria-label', fabName);
-    fabLabel.textContent = fabName;
-    // 닫으면 설명 기둥이 돌아오는 흐름에서는 버튼 이름으로 그 결과를 알린다.
-    closeButton.textContent = stage.classList.contains('has-steps') ? '단계 설명 보기' : '닫기';
   }
 
   function setOpen(open, context) {
@@ -343,21 +325,20 @@ export function initAsk(api, config) {
     syncLayout();
     if (open) {
       ensureStatus();
-      // 위에 붙는 따라가기 줄·아이콘 밑(scroll-margin-top 띠)은 화면 안이어도 안 보인다. 'nearest'는 화면 안이면
-      // 그 띠를 무시하고 움직이지 않으므로, 머리가 띠 안에 걸려 있으면 'start'로 띠 바로 아래에 맞춘다.
-      const coveredTop = parseFloat(getComputedStyle(panel).scrollMarginTop) || 0;
-      panel.scrollIntoView({ block: panel.getBoundingClientRect().top < coveredTop ? 'start' : 'nearest' });
-      if (!form.hidden) {
-        form.scrollIntoView({ block: 'nearest' });
-        input.focus({ preventScroll: true });
-      }
+      // 창은 화면에 떠 있으므로 페이지를 움직이지 않고 입력칸으로만 간다.
+      if (!form.hidden) input.focus({ preventScroll: true });
     } else {
       toggle.focus({ preventScroll: true });
     }
   }
 
   toggle.addEventListener('click', () => setOpen(!state.open, state.open ? undefined : flowContext()));
-  document.addEventListener('flowviewer:rendered', syncLayout);
+  panel.addEventListener('keydown', (event) => {
+    if (event.key === 'Escape' && !event.isComposing) {
+      event.preventDefault();
+      setOpen(false);
+    }
+  });
   api.setStepAsk(({ diagramId, nodeId }) => setOpen(true, stepContext(diagramId, nodeId)));
 
   /* ——— 사용할 수 있는지(CLI·로그인)와 읽는 곳 ——— */
@@ -478,10 +459,9 @@ export function initAsk(api, config) {
     ];
   }
 
-  /** 이 질문이 기록 맨 위에 오게 하고, 다음 질문을 쓸 입력칸이 화면 안에 있게 한다. */
+  /** 이 질문이 기록 맨 위에 오게 한다(입력칸은 창 아래에 늘 보인다). */
   function showTurn(root) {
     log.scrollTop += root.getBoundingClientRect().top - log.getBoundingClientRect().top;
-    if (!form.hidden) form.scrollIntoView({ block: 'nearest' });
   }
 
   function createTurn(questionText, context) {

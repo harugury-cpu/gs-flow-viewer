@@ -1726,7 +1726,7 @@ async function buildStandaloneHtml() {
   // 질문창은 뷰어 서버가 있어야 동작하므로 내보낸 파일에 넣지 않는다(토큰 스크립트는 위에서 script와 함께 빠진다).
   doc.querySelectorAll('[data-export="omit"]').forEach((node) => node.remove());
   // 설명 기둥·문제 안내는 내보낸 파일이 열릴 때 데이터(state.diagrams의 steps)로 다시 그린다.
-  doc.querySelector('#diagramStage')?.classList.remove('has-steps', 'has-ask');
+  doc.querySelector('#diagramStage')?.classList.remove('has-steps');
   ['#stepExplain', '#stepsNotice'].forEach((selector) => {
     const node = doc.querySelector(selector);
     if (node) {
