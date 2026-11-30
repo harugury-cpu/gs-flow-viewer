@@ -100,7 +100,7 @@
 
 ### Diagram canvas
 
-- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + aside.ask-panel? + div.diagram-viewport) + div.title-block` (`ask-panel`은 질문창이 켜진 서버 화면에서만 생긴다)
+- **구조**: `main > header + section > nav.flow-trace + div.diagram-stage(aside.step-explain + aside.ask-panel? + div.diagram-viewport) + div.title-block` (`ask-panel`과 여는 아이콘 `body > button.ask-fab`은 질문창이 켜진 서버 화면에서만 생긴다)
 - **뷰포트**: `--bg-secondary` 카드 표면, `--radius-md`(12px) 라운드. 장식적 그리드·코너마크 없음 — X Business 원칙(컬러 최소화, 여백의 힘)에 따라 절제.
 - **title block**: 그리드 셀 대신 얇은 `border-top` + 인라인 label:value 행. `app.js`의 `setTitleBlock()`이 `showDiagram`/`renderDiagram` 타이밍에 값을 채운다.
 - **접근성**: heading hierarchy, 오류는 상태 리전, 드릴다운 노드는 키보드 포커스 가능한 버튼.
@@ -125,7 +125,8 @@
 판단: 보고 있는 흐름·단계에서 그림과 설명으로 안 풀리는 의문을 묻고, 답이 가리키는 단계가 정말 그런지 그림에서 바로 대조한다. 그림이 주인이고, 답은 그림으로 데려가는 길잡이다.
 
 - **언제 생기나**: 뷰어 서버가 이 컴퓨터 주소로 준 화면(`window.FLOW_VIEWER_ASK` 토큰)에서만 `public/ask-panel.mjs`가 헤더 버튼과 패널을 만든다. 내보낸 HTML·`FLOW_ASK=off`에는 없다. 만든 요소에는 `data-export="omit"`을 붙여 내보내기에서 뺀다.
-- **진입점**: 헤더 `클로드에게 묻기`(action-button, 열려 있으면 `aria-pressed=true`로 테두리·글자가 `--fg-primary`) — 지금 흐름을 맥락으로 붙인다. 단계 설명 끝 `이 단계 물어보기`(action-button) — 흐름·노드·단계 설명을 맥락으로 붙인다.
+- **진입점**: 화면 오른쪽 위에 떠 있는 원형 아이콘 `button.ask-fab` — 헤더 동작(테마·내보내기)과 섞이면 다른 설정 버튼처럼 읽혀 기능이 안 보였으므로, 채팅·QA 위젯처럼 따로 띄운다. `position: fixed`, 위·오른쪽 16px, 40px 원, 셸 Primary(`--fg-primary` 면 + `--bg-primary` 아이콘)라 그림자 없이도 배경·캔버스 위에서 구분된다(다크에서는 밝은 원). 아이콘은 말풍선 + 안쪽으로 휜 네 갈래 반짝임(✦, 직선 변이면 작은 크기에서 +로 읽힌다), 열려 있으면 같은 자리가 ×(`aria-pressed=true`, 이름 `질문창 닫기`). 이름은 마우스를 올리거나 키보드 초점이 가면 왼쪽에 뜨는 pill 말풍선(12px/500, 같은 Primary 면)으로 보인다. 지금 흐름을 맥락으로 붙인다. 단계 설명 끝 `이 단계 물어보기`(action-button) — 흐름·노드·단계 설명을 맥락으로 붙인다.
+- **아이콘 자리 비켜 서기**: 아이콘이 위·오른쪽 끝에서 차지하는 거리 `--ask-fab-reach`(16 + 40 + 8 = 64px). 본문 오른쪽 여백(`clamp(32px, 5vw, 72px)`, 720px 이하 20px)이 이보다 좁으면 위에 붙는 따라가기 줄이 모자란 만큼 `padding-right`를 둔다. 1180px 미만에서 패널로 스크롤할 때 패널 머리(새 대화·닫기)는 따라가기 줄과 아이콘 중 더 아래쪽 밑에 맞춘다(`scroll-margin-top`). 패널을 열 때 머리가 그 띠 안에 걸려 있으면 `nearest` 대신 `start`로 스크롤한다 — `nearest`는 요소가 화면 안이면 `scroll-margin`을 무시해, 고정된 줄 뒤에 가려진 채로 열린다. 흘러가는 본문이 아이콘 밑을 지나가는 것은 떠 있는 버튼의 정상 동작이다.
 - **배치**: 단계 설명 기둥과 같은 칸을 번갈아 쓴다. 1180px 이상은 `.diagram-stage.has-ask`가 설명 기둥과 같은 2열 그리드(`minmax(0,1fr) clamp(280px, 26vw, 380px)`)를 만들고 패널이 오른쪽 칸에 sticky로 선다. 열려 있는 동안 설명 기둥은 숨고, 닫기 버튼 이름이 `단계 설명 보기`가 되어 닫으면 무엇이 돌아오는지 알린다. 좁은 화면은 따라가기 줄 바로 아래 문서 순서에 놓이고 기록만 `60vh`까지 스크롤한다. 캔버스 위에 겹치지 않으므로 현재 단계 노드를 가리지 않는다.
 - **머리**: 제목(15px/580) + `새 대화`·`닫기` 텍스트 버튼 + 읽는 곳 한 줄(12px `--fg-muted`, 경로는 title). 소스 없이 다이어그램만 보고 답하는 상태는 답의 근거가 달라지므로 본문색 500으로 분명히 보인다.
 - **기록**: 질문마다 `border-bottom` 한 줄로 구분(카드 없음). 맥락(12px muted) → 질문(13px/500) → 진행 줄(12px muted, "○○ 읽는 중 · N초") → 답(13px, 줄간 1.65) → `관련 위치 — 누르면 그림에서 그 단계로 이동`(12px muted 소제목 + action-button pill, 아래 12px muted 메모) → 메타(11px `--fg-dim`, 읽은 파일 수·초). 흐름도에서 찾지 못한 위치는 버튼 목록 뒤에 한 줄로 모아 `--fg-dim` 글자로 이유와 함께 적는다("답에 나온 위치 중 N곳(…)은 이 흐름도에 없어 버튼을 만들지 않았습니다"). 노드만 못 찾은 위치는 흐름 이름만 단 버튼이 된다. 방금 이동한 위치 버튼은 `--accent` 테두리·글자 — 캔버스의 현재 단계 테두리와 짝.

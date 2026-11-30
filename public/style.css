@@ -1195,10 +1195,108 @@ button:focus-visible,
   background: transparent;
 }
 
-.ask-toggle[aria-pressed="true"] {
-  border-color: var(--fg-primary);
-  color: var(--fg-primary);
-  background: var(--bg-secondary);
+/*
+ * 질문창 여는 버튼: 헤더 동작과 따로, 화면 오른쪽 위 본문 여백 안에 떠 있는 원형 아이콘.
+ * 셸의 Primary(고대비 면)라 그림자 없이도 캔버스·배경 위에서 구분된다. 열려 있으면 같은 자리가 ×(닫기)가 된다.
+ * 이름은 마우스를 올리거나 키보드로 가면 왼쪽에 뜨는 말풍선으로 보인다.
+ */
+:root {
+  --ask-fab-size: 40px;
+  --ask-fab-inset: 16px;
+  /* 화면 위·오른쪽 끝에서 아이콘이 차지하는 거리(띄움 + 크기 + 8px 틈). 다른 고정 요소가 이만큼 비켜 선다. */
+  --ask-fab-reach: calc(var(--ask-fab-inset) + var(--ask-fab-size) + 8px);
+}
+
+.ask-fab {
+  position: fixed;
+  top: var(--ask-fab-inset);
+  right: var(--ask-fab-inset);
+  z-index: 30;
+  display: grid;
+  place-items: center;
+  width: var(--ask-fab-size);
+  height: var(--ask-fab-size);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-pill);
+  color: var(--bg-primary);
+  background: var(--fg-primary);
+  cursor: pointer;
+  transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ask-fab:hover { transform: scale(1.06); }
+
+.ask-fab:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.ask-fab__icon {
+  grid-area: 1 / 1;
+  width: 20px;
+  height: 20px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.ask-fab__icon--ask path + path { fill: currentColor; stroke: none; }
+.ask-fab__icon--close,
+.ask-fab[aria-pressed="true"] .ask-fab__icon--ask { display: none; }
+.ask-fab[aria-pressed="true"] .ask-fab__icon--close { display: block; }
+
+.ask-fab__label {
+  position: absolute;
+  top: 50%;
+  right: calc(100% + 8px);
+  padding: 5px 10px;
+  border-radius: var(--radius-pill);
+  color: var(--bg-primary);
+  background: var(--fg-primary);
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(4px, -50%);
+  transition: opacity 200ms cubic-bezier(0.23, 1, 0.32, 1), transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+.ask-fab:hover .ask-fab__label,
+.ask-fab:focus-visible .ask-fab__label {
+  opacity: 1;
+  transform: translate(0, -50%);
+}
+
+/* 본문 오른쪽 여백이 아이콘 자리보다 좁으면, 위에 붙는 따라가기 줄이 그만큼 오른쪽을 비운다. */
+body:has(> .ask-fab) .flow-trace {
+  padding-right: max(0px, calc(var(--ask-fab-reach) - clamp(32px, 5vw, 72px)));
+}
+
+/* 패널이 본문 폭 전체를 쓰는 화면(1180px 미만)에서는 패널 머리 오른쪽의 새 대화·닫기가 아이콘 바로 밑에 온다.
+   패널로 스크롤할 때 머리를 따라가기 줄과 아이콘 중 더 아래쪽 밑에 맞춘다. 넓은 화면은 패널이 오른쪽 여백 안쪽이라 그대로. */
+@media (max-width: 1179px) {
+  body:has(> .ask-fab) .ask-panel {
+    scroll-margin-top: max(calc(var(--flow-trace-h, 0px) + 8px), var(--ask-fab-reach));
+  }
+}
+
+@media (max-width: 720px) {
+  body:has(> .ask-fab) .flow-trace {
+    padding-right: calc(var(--ask-fab-reach) - 20px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ask-fab,
+  .ask-fab__label {
+    transition: none;
+  }
+
+  .ask-fab:hover { transform: none; }
 }
 
 .step-explain__ask {
