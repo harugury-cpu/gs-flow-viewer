@@ -1748,6 +1748,9 @@ body:has(> .ask-launcher) .main-content {
   stroke-dasharray: 5 4;
 }
 
+/* 제목은 선보다 위 층(.flow-group-titles)에 있고, 묶음 면과 같은 색 바탕을 깔아 뒤로 지나가는 선이 글자를 덮지 않는다. */
+.diagram-mount .flow-group-title span,
+.diagram-mount .flow-group-title p,
 .diagram-mount .cluster.flow-group .cluster-label span,
 .diagram-mount .cluster.flow-group .cluster-label p {
   color: var(--group-a-ink) !important;
@@ -1755,7 +1758,20 @@ body:has(> .ask-launcher) .main-content {
   font-weight: 600;
 }
 
+.diagram-mount .flow-group-title--b span,
+.diagram-mount .flow-group-title--b p,
 .diagram-mount .cluster.flow-group--b .cluster-label span,
 .diagram-mount .cluster.flow-group--b .cluster-label p {
   color: var(--group-b-ink) !important;
+}
+
+.diagram-mount .flow-group-title foreignObject > div {
+  background: var(--group-a-fill);
+  box-shadow: 0 0 0 3px var(--group-a-fill);
+  border-radius: 2px;
+}
+
+.diagram-mount .flow-group-title--b foreignObject > div {
+  background: var(--group-b-fill);
+  box-shadow: 0 0 0 3px var(--group-b-fill);
 }

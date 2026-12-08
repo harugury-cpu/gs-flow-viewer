@@ -119,4 +119,8 @@ test('실제 브라우저로 원본의 모든 섹션을 그려 본다', { skip: 
   assert.equal(result.failure, undefined);
   assert.equal(result.sections.length, expected);
   assert.ok(result.sections.every((item) => !item.problems.some((problem) => problem.kind === 'render')));
+  // 뷰어가 묶음 제목을 선 위 층에 그리고 가려진 엣지 라벨을 빈자리로 옮기므로, 두 가지는 남지 않아야 한다.
+  const hidden = result.sections.flatMap((item) => item.problems.filter((problem) => ['edge-over-title', 'label-overlap'].includes(problem.kind))
+    .map((problem) => `${item.heading}: ${problem.text}`));
+  assert.deepEqual(hidden, []);
 });

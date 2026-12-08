@@ -144,6 +144,7 @@
 선 문법은 [caru-ini/stack-diagram](https://github.com/caru-ini/stack-diagram)(MIT © caru-ini)의 `references/geometry.md`·`assets/template.html` 값을 따른다. 구현은 Mermaid 출력에 맞춰 새로 작성했다.
 
 - **기본 모양**: 기존 Mermaid `curve: 'basis'` 곡선. 경로·라벨·화살촉은 Mermaid가 계산한 원본을 보존하고 연결 순서대로 흐르는 애니메이션을 기본으로 켠다.
+- **글자가 선·노드에 가려지지 않게**: 묶음 제목은 선보다 위 층(`.flow-group-titles`)에 묶음 면과 같은 색 바탕으로 그려, 묶음 귀퉁이를 지나는 선이 제목 뒤로 지나간다. 노드에 가려진 엣지 라벨은 `revealHiddenEdgeLabels()`가 자기 선 위의 가장 가까운 빈자리로 옮긴다(가려지지 않은 라벨은 그대로).
 - **선택적 직각 모양**: `edges.curve`를 `step` 또는 `rounded`로 지정할 때만 경로 재배치와 아래 선 스타일을 적용한다. 직각 선은 모서리를 각지게 그리며 `rounded`는 5px만큼 둥글린다. Mermaid `curve: 'step'`으로 그린 뒤 `rerouteEdges()`가 노드 변 가운데에서 나가 변 가운데로 들어가게 다시 잡는다(분기 마름모는 꼭짓점). 같은 노드에서 갈라지는 선은 줄기를 같이 쓰고, 다른 노드·묶음 제목·라벨을 지나가는 경로는 버린다. 안전한 경로가 없으면 Mermaid 경로를 둔다.
 - **종류**: `-->` 주 흐름 = `--edge-primary` 1.6px 실선 · `-.->` 보조·배포·비동기 = `--edge-neutral` 1.4px `4 5` 점선 · `==>` 핵심 경로 = 강조색 2.4px.
 - **화살촉**: 채운 삼각형 10px, 색은 `context-stroke`로 선과 같다.

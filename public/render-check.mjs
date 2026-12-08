@@ -60,13 +60,14 @@ function coversNode(box, node) {
 /**
  * 그려진 것의 좌표로 문제를 찾는다.
  * 문제 = 글자가 가려지거나 잘려 읽을 수 없는 것(고친다). 참고 = 읽을 수는 있지만 헷갈릴 수 있는 것(한 번 보고 판단한다).
- * Mermaid는 묶음 → 선 → 엣지 라벨 → 노드 순서로 그리므로, 선은 노드·엣지 라벨의 뒤로 지나가고 묶음 제목의 위로 지나간다.
+ * Mermaid는 묶음 → 선 → 엣지 라벨 → 노드 순서로 그리므로 선은 노드·엣지 라벨의 뒤로 지나간다. 묶음 제목은 뷰어가 선보다
+ * 위 층으로 옮겨 그리고, 옮기지 못해 묶음과 같은 층에 남은 제목만 선에 덮인다.
  * @param {object} drawn
  * @param {Array<{id?:string, name:string, box:object, shape?:object, label?:object, hit?:Function}>} drawn.nodes
  *   box=노드 전체, shape=도형, label=글자, hit(point)=그 점이 도형 안인가(마름모·둥근 도형은 네모 상자와 다르다. 없으면 상자로 본다)
  * @param {Array<{points:Array<{x:number,y:number}>, from?:string, to?:string}>} drawn.edges 선을 따라 찍은 점과 양 끝 노드 ID
  * @param {Array<{text:string, box:object}>} drawn.edgeLabels
- * @param {Array<{text:string, box:object}>} drawn.groupTitles
+ * @param {Array<{text:string, box:object, onTop?:boolean}>} drawn.groupTitles onTop=선보다 위 층에 그려짐
  * @param {string} drawn.direction TD·TB·BT·LR·RL
  * @returns {Array<{kind:string, level:'문제'|'참고', text:string}>}
  */
@@ -115,7 +116,9 @@ export function findProblems(drawn) {
     }
     for (const title of groupTitles) {
       const inner = shrink(title.box, 2);
-      if (edge.points.some((point) => contains(inner, point))) add('edge-over-title', `선이 묶음 제목 「${title.text}」 위를 지나갑니다.`);
+      if (!edge.points.some((point) => contains(inner, point))) continue;
+      if (title.onTop) add('edge-behind-title', `선이 묶음 제목 「${title.text}」 뒤로 지나갑니다.`, '참고');
+      else add('edge-over-title', `선이 묶음 제목 「${title.text}」 위를 지나갑니다.`);
     }
   });
 
@@ -255,8 +258,11 @@ function readDrawn(api, diagram) {
   const edgeLabels = [...mount.querySelectorAll('g.edgeLabels > g.edgeLabel')]
     .map((element) => ({ text: oneLine(element.textContent, 20), box: boxOf(element) }))
     .filter((label) => label.text && label.box.right - label.box.left > 1);
-  const groupTitles = [...mount.querySelectorAll('g.cluster > .cluster-label')]
-    .map((element) => ({ text: oneLine(element.textContent, 24), box: boxOf(element) }))
+  // 제목이 선보다 뒤에 그려지면(문서 순서가 앞) 선이 글자를 덮고, 위 층에 있으면 선이 제목 뒤로 지나간다.
+  const edgeLayer = mount.querySelector('.edgePaths');
+  const groupTitles = [...mount.querySelectorAll('.flow-group-title, g.cluster > .cluster-label')]
+    .map((element) => ({ text: oneLine(element.textContent, 24), box: boxOf(element),
+      onTop: Boolean(edgeLayer && (edgeLayer.compareDocumentPosition(element) & Node.DOCUMENT_POSITION_FOLLOWING)) }))
     .filter((title) => title.text && title.box.right - title.box.left > 1);
   const direction = (/^\s*(?:flowchart|graph)\s+(TD|TB|BT|LR|RL)\b/m.exec(diagram.mermaidCode) || [])[1] || 'TD';
   return { nodes, edges, edgeLabels, groupTitles, direction };

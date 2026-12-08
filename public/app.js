@@ -799,6 +799,7 @@ async function renderDiagram(diagram) {
       rerouteEdges(annotatedCode);
       styleEdges(groups);
     }
+    revealHiddenEdgeLabels();
     if (EDGES_CONFIG.animate !== false) {
       addFlowAnimation(diagram, annotatedCode);
     }
@@ -1279,6 +1280,10 @@ function styleGroups() {
     .filter((item) => item.rectElement)
     .map((item) => ({ ...item, rect: rectOf(item.rectElement) }));
 
+  // 제목은 선보다 위 층에 그린다. Mermaid는 묶음을 맨 아래에 그려서, 그대로 두면 묶음 귀퉁이를 지나는 선이 제목 글자를 덮는다.
+  const root = elements.diagramMount.querySelector('svg > g');
+  let titleLayer = null;
+
   clusters.forEach((item, index) => {
     const { cluster, rectElement, rect } = item;
     const parent = clusters.find((other) => other !== item
@@ -1296,6 +1301,19 @@ function styleGroups() {
       if (box) {
         box.style.textAlign = 'left';
       }
+      if (root && typeof label.getCTM === 'function') {
+        if (!titleLayer) {
+          titleLayer = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+          titleLayer.setAttribute('class', 'flow-group-titles');
+          root.appendChild(titleLayer);
+        }
+        // 묶음이 다른 묶음 안에 있어도 같은 자리에 오도록, 지금 보이는 위치를 새 층 기준으로 옮겨 적는다.
+        const place = titleLayer.getCTM().inverse().multiply(label.getCTM());
+        label.setAttribute('transform', `matrix(${place.a}, ${place.b}, ${place.c}, ${place.d}, ${place.e}, ${place.f})`);
+        label.classList.add('flow-group-title');
+        label.classList.toggle('flow-group-title--b', index % 2 !== 0);
+        titleLayer.appendChild(label);
+      }
     }
   });
   return clusters;
@@ -1308,6 +1326,85 @@ function styleGroups() {
  */
 const ARROW_GAP = 4;
 const OBSTACLE_PAD = 6;
+
+/**
+ * 노드에 가려진 엣지 라벨을 자기 선 위의 가장 가까운 빈자리로 옮긴다.
+ * 시작점이 여러 개인 흐름이 한 묶음에 나란히 놓이면 Mermaid가 한 흐름의 라벨을 다른 흐름의 노드 밑에 두는 일이 있다.
+ * 노드는 라벨보다 위에 그려지므로 그대로 두면 라벨이 읽히지 않는다. 가려지지 않은 라벨은 건드리지 않는다.
+ */
+function revealHiddenEdgeLabels() {
+  const mount = elements.diagramMount;
+  const svg = mount.querySelector('svg');
+  if (!svg) return;
+  const boxOf = (element) => {
+    const rect = element.getBoundingClientRect();
+    return { left: rect.left, top: rect.top, right: rect.right, bottom: rect.bottom };
+  };
+  const nodes = [...mount.querySelectorAll('g.node')].map((node) => ({
+    box: boxOf(node),
+    shapes: [...node.querySelectorAll(':scope > rect, :scope > polygon, :scope > circle, :scope > ellipse, :scope > path, :scope > .label-container, :scope > .label-container *')]
+      .filter((shape) => typeof shape.isPointInFill === 'function' && shape.getScreenCTM()),
+  }));
+  const insideNode = (node, x, y) => {
+    if (x <= node.box.left || x >= node.box.right || y <= node.box.top || y >= node.box.bottom) return false;
+    if (node.shapes.length === 0) return true;
+    return node.shapes.some((shape) => {
+      const point = svg.createSVGPoint();
+      point.x = x;
+      point.y = y;
+      try {
+        return shape.isPointInFill(point.matrixTransform(shape.getScreenCTM().inverse()));
+      } catch (error) {
+        return true;
+      }
+    });
+  };
+  // 글자 상자 안팎에 고르게 찍은 점 가운데 하나라도 노드 도형 안이면 가려진 것이다.
+  const covered = (box, pad) => {
+    for (const fx of [0, 0.25, 0.5, 0.75, 1]) {
+      for (const fy of [0, 0.5, 1]) {
+        const x = box.left - pad + (box.right - box.left + pad * 2) * fx;
+        const y = box.top - pad + (box.bottom - box.top + pad * 2) * fy;
+        if (nodes.some((node) => insideNode(node, x, y))) return true;
+      }
+    }
+    return false;
+  };
+  const labels = [...mount.querySelectorAll('g.edgeLabels > g.edgeLabel')]
+    .filter((label) => label.textContent.trim())
+    .map((element) => ({ element, box: boxOf(element) }));
+
+  labels.forEach((label) => {
+    if (!covered(label.box, 0)) return;
+    const id = label.element.querySelector('.label[data-id]')?.dataset.id;
+    const path = id ? [...mount.querySelectorAll('.edgePaths path, path.flowchart-link')].find((item) => item.id === id || item.id.endsWith(`-${id}`)) : null;
+    const matrix = path && path.getScreenCTM();
+    const parentMatrix = label.element.parentNode.getScreenCTM();
+    if (!matrix || !parentMatrix) return;
+    const width = label.box.right - label.box.left;
+    const height = label.box.bottom - label.box.top;
+    const center = { x: label.box.left + width / 2, y: label.box.top + height / 2 };
+    const total = path.getTotalLength();
+    let best = null;
+    for (let at = 12; at <= total - 12; at += 4) {
+      const point = path.getPointAtLength(at).matrixTransform(matrix);
+      const box = { left: point.x - width / 2, top: point.y - height / 2, right: point.x + width / 2, bottom: point.y + height / 2 };
+      const distance = Math.hypot(point.x - center.x, point.y - center.y);
+      if (best && distance >= best.distance) continue;
+      const hitsLabel = labels.some((other) => other !== label
+        && box.left < other.box.right + 2 && box.right > other.box.left - 2 && box.top < other.box.bottom + 2 && box.bottom > other.box.top - 2);
+      if (!hitsLabel && !covered(box, 3)) best = { point, box, distance };
+    }
+    if (!best) return;
+    // 화면에서 옮길 거리를 라벨이 놓인 좌표계의 거리로 바꿔 지금 위치에 더한다.
+    const inverse = parentMatrix.inverse();
+    const dx = best.point.x - center.x;
+    const dy = best.point.y - center.y;
+    const now = parseTranslate(label.element);
+    label.element.setAttribute('transform', `translate(${now.x + inverse.a * dx + inverse.c * dy}, ${now.y + inverse.b * dx + inverse.d * dy})`);
+    label.box = best.box;
+  });
+}
 
 function toLocalRect(element, ctmInverse) {
   const box = element.getBoundingClientRect();
@@ -1516,7 +1613,7 @@ function rerouteEdges(code) {
       nodes.set(match[1], { ...toLocalRect(node, toLocal), isBox: tag === 'rect', hasSideWalls: tag === 'rect' || tag === 'path' });
     }
   });
-  const groupTitles = [...mount.querySelectorAll('g.cluster > .cluster-label')].map((label) => toLocalRect(label, toLocal));
+  const groupTitles = [...mount.querySelectorAll('.flow-group-title, g.cluster > .cluster-label')].map((label) => toLocalRect(label, toLocal));
   const groupBoxes = [...mount.querySelectorAll('g.cluster > rect')].map((rect) => toLocalRect(rect, toLocal));
   const labelsById = new Map();
   mount.querySelectorAll('.edgeLabels > .edgeLabel').forEach((edgeLabel) => {
