@@ -1869,6 +1869,13 @@ const viewerApi = {
 applyUiConfig();
 loadDiagrams();
 
+// 렌더링 검사(scripts/render-check.js)로 띄운 서버의 화면에서만: 모든 흐름을 차례로 그려 보고 겹침·잘림을 서버에 알린다.
+if (window.FLOW_VIEWER_RENDER_CHECK) {
+  import('./render-check.mjs')
+    .then((module) => module.run(viewerApi))
+    .catch((error) => console.warn('렌더링 검사를 시작하지 못했습니다:', error));
+}
+
 if (window.FLOW_VIEWER_ASK && !Array.isArray(window.FLOW_VIEWER_EMBEDDED_DIAGRAMS)) {
   import('./ask-panel.mjs')
     .then((module) => module.initAsk(viewerApi, window.FLOW_VIEWER_ASK))

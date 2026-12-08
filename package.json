@@ -7,7 +7,10 @@
   "scripts": {
     "start": "node server.js",
     "test": "node --test",
-    "check": "node --check server.js && node --check ask-runner.js && node --check public/app.js && node --check public/ask-panel.mjs && node --check public/viewer.config.js && node --check public/service-icons.js && node --check public/diagram-services.js"
+    "check": "node --check server.js && node --check ask-runner.js && node --check public/app.js && node --check public/ask-panel.mjs && node --check public/viewer.config.js && node --check public/service-icons.js && node --check public/diagram-services.js && node --check scripts/diagrams.js && node --check scripts/render-check.js && node --check public/render-check.mjs",
+    "diagrams:check": "node scripts/diagrams.js check",
+    "diagrams:apply": "node scripts/diagrams.js apply",
+    "diagrams:render": "node scripts/render-check.js"
   },
   "engines": {
     "node": ">=18"

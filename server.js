@@ -44,6 +44,7 @@ function extractFileName(title) {
  * 문제가 있어도 그 섹션의 다른 설명과 다른 섹션은 그대로 쓰고, 문제는 stepsErrors로 화면·서버 출력에 드러낸다.
  */
 const STEP_FIELDS = ['what', 'records', 'code'];
+const RENDER_CHECK_BODY_LIMIT = 4 * 1024 * 1024;
 
 function lineNumberAt(text, offset) {
   return text.slice(0, offset).split('\n').length;
@@ -282,7 +283,7 @@ function getSafePublicPath(requestPath) {
   return absolutePath;
 }
 
-function sendIndex(response, ask, request) {
+function sendIndex(response, ask, request, { renderCheck = false } = {}) {
   fs.readFile(path.join(PUBLIC_DIR, 'index.html'), 'utf8', (error, html) => {
     if (error) {
       response.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' });
@@ -310,7 +311,7 @@ function sendIndex(response, ask, request) {
     });
     // 질문창 토큰은 이 컴퓨터 주소로 받은 화면에만 넣는다. 토큰이 없으면 화면에 질문창이 생기지 않는다.
     const page = html
-      .replace('</head>', `${ask.pageScript(request)}</head>`)
+      .replace('</head>', `${ask.pageScript(request)}${renderCheck ? '<script>window.FLOW_VIEWER_RENDER_CHECK = true;</script>' : ''}</head>`)
       .replace(/<script\b/g, `<script nonce="${nonce}"`);
     response.end(page);
   });
@@ -320,6 +321,8 @@ function sendIndex(response, ask, request) {
  * @param {object} [options]
  * @param {object} [options.ask] 질문 기능 설정(테스트용 덮어쓰기). 기본은 환경 변수
  *   FLOW_ASK(off면 끔) · FLOW_CLAUDE_BIN(CLI 경로) · FLOW_SOURCE_DIR(읽을 프로젝트 폴더).
+ * @param {Function} [options.renderCheck] 렌더링 검사(scripts/render-check.js)가 넘기는 결과 받는 함수.
+ *   있을 때만 화면이 모든 흐름을 차례로 그려 보고 겹침·잘림 목록을 POST /api/render-check로 돌려준다. 평소 서버에는 없다.
  */
 function createServer(options = {}) {
   const ask = createAsk({
@@ -354,6 +357,24 @@ function createServer(options = {}) {
       return;
     }
 
+    if (requestUrl.pathname === '/api/render-check' && request.method === 'POST' && typeof options.renderCheck === 'function') {
+      let raw = '';
+      request.setEncoding('utf8');
+      request.on('data', (chunk) => {
+        raw += chunk;
+        if (raw.length > RENDER_CHECK_BODY_LIMIT) request.destroy();
+      });
+      request.on('end', () => {
+        try {
+          options.renderCheck(JSON.parse(raw));
+          sendJson(response, 200, { ok: true });
+        } catch (error) {
+          sendJson(response, 400, { error: '렌더링 검사 결과를 읽지 못했습니다.' });
+        }
+      });
+      return;
+    }
+
     if (request.method !== 'GET') {
       response.writeHead(405, { Allow: 'GET' });
       response.end('Method Not Allowed');
@@ -361,7 +382,7 @@ function createServer(options = {}) {
     }
 
     if (requestUrl.pathname === '/' || requestUrl.pathname === '/index.html') {
-      sendIndex(response, ask, request);
+      sendIndex(response, ask, request, { renderCheck: typeof options.renderCheck === 'function' });
       return;
     }
 

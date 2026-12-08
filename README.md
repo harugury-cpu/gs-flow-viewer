@@ -21,18 +21,39 @@ DIAGRAM_SOURCE=/path/to/project/diagrams.md node server.js
 ### 프로젝트 소스에서 흐름도를 생성하는 경우
 
 1. 사용할 AI가 프로젝트 소스를 읽을 수 있게 합니다.
-2. `prompts/generate-diagrams.md`를 지침으로 제공합니다.
+2. 아래 요청을 붙여 넣습니다. 지침(`prompts/generate-diagrams.md`)이 묶음으로 나눠 만들고 도구로 검사하게 안내합니다.
 3. AI가 생성한 `diagrams.md`를 `DIAGRAM_SOURCE`로 지정합니다.
 4. 뷰어를 실행합니다.
+
+```text
+<뷰어 폴더 경로>/prompts/generate-diagrams.md를 끝까지 읽고 그대로 따라서,
+<프로젝트 폴더 경로>의 흐름도를 <프로젝트 폴더 경로>/diagrams.md에 만들어 줘.
+「작업 순서」대로 섹션 묶음으로 나눠서 묶음마다 하위 에이전트(없으면 새 대화)로 진행하고,
+원본에 넣기와 검사는 scripts/diagrams.js · scripts/render-check.js로 해 줘.
+```
+
+**처음 만들 때 AI 사용량을 줄이려면.** 한 대화에서 읽은 내용은 그 뒤 모든 단계가 다시 읽기 때문에, 프로젝트 전체를 한 대화에서 만들면 섹션 수가 늘수록 사용량이 훨씬 빠르게 늘어납니다. 그래서 지침은 섹션 3~6개짜리 묶음으로 나눠 묶음마다 새 맥락에서 만들게 하고, 세고 대조하는 확인은 아래 도구에 맡깁니다. 중간에 끊겨도 `check`가 남은 섹션을 알려 주므로 처음부터 다시 하지 않습니다.
+
+```bash
+# 지금 상태와 남은 일: 형식 · 노드 ID · 함수/파일 이름이 소스에 있는지 · 단계 설명이 없는 섹션
+node scripts/diagrams.js check --file /path/to/project/diagrams.md --source /path/to/project
+# 초안(섹션 .md 또는 단계 설명 .json)을 검사해서 원본에 넣기 — 오류가 있으면 넣지 않음
+node scripts/diagrams.js apply --file /path/to/project/diagrams.md --source /path/to/project draft.section.md
+# 모든 섹션을 화면 없는 브라우저로 그려 겹침 · 잘림 찾기 (Chrome · Edge · Chromium 중 하나 필요)
+node scripts/render-check.js --file /path/to/project/diagrams.md
+```
+
+`--file`을 생략하면 뷰어 서버와 같은 순서(`DIAGRAM_SOURCE` → `diagrams.local.md` → `diagrams.md`)로 원본을 고르고, `--source`를 생략하면 원본이 들어 있는 git 저장소를 프로젝트로 봅니다. `npm run diagrams:check` · `diagrams:apply` · `diagrams:render`로도 실행할 수 있습니다. `render-check`는 글자가 가려지거나 잘리는 것을 **문제**로, 읽을 수는 있지만 헷갈릴 수 있는 것(선이 노드 뒤로 지나감, 한 줄이 김)을 **참고**로 나눠 알려 줍니다.
 
 ### 이미 만든 `diagrams.md`에 단계 설명을 추가하는 경우
 
 예전에 만든 다이어그램에는 단계 설명(`steps` 블록)이 없어서, 뷰어를 업데이트해도 설명 칸이 보이지 않습니다. 프로젝트 소스를 읽을 수 있는 AI에게 아래 요청을 그대로 붙여 넣으면 그림은 그대로 두고 설명만 추가합니다.
 
 ```text
-Project Flow Viewer 저장소의 prompts/generate-diagrams.md 중 「단계 설명」 절을 읽고,
+<뷰어 폴더 경로>/prompts/generate-diagrams.md의 「작업 순서」와 「단계 설명」 절을 읽고,
 <내 diagrams.md 경로>의 상세 섹션마다 mermaid 블록 뒤에 steps 블록을 추가해 줘.
 mermaid 그림과 다른 섹션은 바꾸지 말고, 프로젝트 소스 <소스 폴더 경로>를 읽고 확인한 내용만 써 줘.
+섹션 묶음으로 나눠서 진행하고, 설명 초안(.json)은 scripts/diagrams.js apply로 넣어 줘.
 ```
 
 추가한 뒤 뷰어를 다시 열면 단계를 누를 때 설명이 함께 보입니다. 설명의 노드 ID가 그림과 안 맞거나 JSON이 깨지면 그 흐름 화면과 서버 출력에 문제가 표시됩니다.
@@ -237,6 +258,8 @@ Mermaid는 `strict` 보안 수준으로 렌더링합니다. 전체 구조의 드
 - `prompts/generate-diagrams.md`: AI 중립 생성 명세의 정본
 - `.codex/prompts/generate-diagrams.md`: Codex 프로젝트 프롬프트 호환 진입점
 - `skills/project-flow-diagrams/SKILL.md`: 선택적 에이전트 스킬
+- `scripts/diagrams.js`: 흐름도 원본 검사(`check`)와 초안 끼워 넣기(`apply`)
+- `scripts/render-check.js`, `public/render-check.mjs`: 모든 섹션을 화면 없는 브라우저로 그려 겹침·잘림을 찾는 검사(명령줄 쪽 · 화면 쪽)
 - `server.js`: 로컬 정적 파일 서버와 Markdown 파서(mermaid 섹션 + 선택적 `steps` 블록)
 - `ask-runner.js`: 클로드에게 묻기 서버 쪽(CLI 찾기·상태·실행·토큰/origin/주소 검사)
 - `public/index.html`: 화면 구조와 로컬 Mermaid 번들 로드
